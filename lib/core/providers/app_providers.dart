@@ -96,3 +96,9 @@ Provider<GalleryRepository>((ref) {
     apiClient: ref.read(apiClientProvider),
   );
 });
+
+final supportSessionActiveProvider = FutureProvider<bool>((ref) {
+  return ref
+      .read(secureStorageProvider)
+      .isBusinessSupportSessionActive();
+});

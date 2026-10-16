@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/providers/app_providers.dart';
 import '../data/models/business_request.dart';
 import '../data/models/business_response.dart';
 import '../presentation/providers/business_notifier.dart';
@@ -40,6 +43,14 @@ class _BusinessOnboardingScreenState
   final _emailController =
   TextEditingController();
 
+  final _publicSlugController = TextEditingController();
+
+  Timer? _slugDebounce;
+  bool _checkingSlug = false;
+  bool? _slugAvailable;
+  String? _slugMessage;
+  bool _publicSlugLocked = false;
+
   BusinessType? _businessType;
 
   bool _loadingBusiness = false;
@@ -62,6 +73,8 @@ class _BusinessOnboardingScreenState
     _phoneController.dispose();
     _whatsappController.dispose();
     _emailController.dispose();
+    _slugDebounce?.cancel();
+    _publicSlugController.dispose();
 
     super.dispose();
   }
@@ -127,6 +140,78 @@ class _BusinessOnboardingScreenState
         _parseBusinessType(
           business.businessType,
         );
+
+    _publicSlugController.text = business.publicSlug ?? '';
+    _publicSlugLocked =
+        business.publicSlug != null &&
+            business.publicSlug!.isNotEmpty;
+  }
+
+
+
+  void _onSlugChanged(String value) {
+    _slugDebounce?.cancel();
+
+    setState(() {
+      _slugAvailable = null;
+      _slugMessage = null;
+    });
+
+    final slug = value.trim().toLowerCase();
+
+    if (!RegExp(r'^[a-z0-9]+(?:-[a-z0-9]+)*$')
+        .hasMatch(slug) ||
+        slug.length < 3 ||
+        slug.length > 50) {
+      setState(() {
+        _slugMessage =
+        'Use 3–50 lowercase letters, numbers or single hyphens.';
+      });
+      return;
+    }
+
+    _slugDebounce = Timer(
+      const Duration(milliseconds: 500),
+          () async {
+        if (!mounted) return;
+
+        setState(() => _checkingSlug = true);
+
+        try {
+          final repository =
+          ref.read(businessRepositoryProvider);
+
+          final result =
+          await repository.checkPublicSlug(slug);
+
+          if (!mounted ||
+              _publicSlugController.text.trim().toLowerCase() !=
+                  slug) {
+            return;
+          }
+
+          setState(() {
+            _slugAvailable =
+                result['available'] == true;
+            _slugMessage = _slugAvailable!
+                ? 'This link is available.'
+                : 'This link is taken or unavailable. Choose another.';
+          });
+        } catch (_) {
+          if (!mounted) return;
+
+          setState(() {
+            _slugAvailable = null;
+            _slugMessage =
+            'Could not check the link. Please try again.';
+          });
+        } finally {
+          if (mounted) {
+            setState(() => _checkingSlug = false);
+          }
+        }
+      },
+    );
   }
 
   // ============================================================
@@ -160,6 +245,10 @@ class _BusinessOnboardingScreenState
               _businessNameController
                   .text
                   .trim(),
+
+              publicSlug:
+              _publicSlugController.text.trim(),
+
               businessType:
               _businessType!,
               phone:
@@ -385,6 +474,71 @@ class _BusinessOnboardingScreenState
                           height: 16,
                         ),
 
+                    // ==================================================
+                  // BUSINESS Public Slug
+                  // ==================================================
+                  const SizedBox(height: 16),
+
+                    TextFormField(
+                      controller: _publicSlugController,
+                      enabled: !_publicSlugLocked,
+                      textInputAction: TextInputAction.next,
+                      autocorrect: false,
+                      decoration: InputDecoration(
+                        labelText: 'Your public business link',
+                        hintText: 'ramdhaba',
+                        prefixIcon: const Icon(Icons.link),
+                        suffixIcon: _checkingSlug
+                            ? const Padding(
+                          padding: EdgeInsets.all(12),
+                          child: SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                            ),
+                          ),
+                        )
+                            : _slugAvailable == true
+                            ? const Icon(
+                          Icons.check_circle,
+                          color: Colors.green,
+                        )
+                            : null,
+                        helperText: _publicSlugLocked
+                            ? 'Your existing public link is permanent.'
+                            : 'Your customers can visit yourname.scanaura.in',
+                        errorText: _slugMessage != null &&
+                            _slugAvailable != true
+                            ? _slugMessage
+                            : null,
+                      ),
+                      onChanged: _publicSlugLocked
+                          ? null
+                          : _onSlugChanged,
+                      validator: (value) {
+                        final slug = value?.trim() ?? '';
+
+                        if (slug.isEmpty) {
+                          return 'Choose a public business link';
+                        }
+
+                        if (!RegExp(
+                          r'^[a-z0-9]+(?:-[a-z0-9]+)*$',
+                        ).hasMatch(slug) ||
+                            slug.length < 3 ||
+                            slug.length > 50) {
+                          return 'Use 3–50 lowercase letters, numbers or single hyphens';
+                        }
+
+                        if (!_publicSlugLocked &&
+                            _slugAvailable != true) {
+                          return 'Check that this link is available';
+                        }
+
+                        return null;
+                      },
+                    ),
                         // ==================================================
                         // BUSINESS TYPE
                         // ==================================================

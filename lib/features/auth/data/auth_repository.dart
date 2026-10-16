@@ -68,20 +68,32 @@ class AuthRepository {
     }
   }
 
+
   Exception _handleError(DioException error) {
     final statusCode = error.response?.statusCode;
     final responseData = error.response?.data;
 
-    if (responseData is Map<String, dynamic>) {
-      final message = responseData['message'];
+    if (responseData is Map) {
+      final candidates = [
+        responseData['message'],
+        responseData['error'],
+        if (responseData['data'] is Map)
+          responseData['data']['message'],
+      ];
 
-      if (message is String && message.isNotEmpty) {
-        return Exception(message);
+      for (final candidate in candidates) {
+        if (candidate is String && candidate.trim().isNotEmpty) {
+          return Exception(candidate.trim());
+        }
       }
     }
 
     if (statusCode == 401) {
       return Exception('Invalid email or password.');
+    }
+
+    if (statusCode == 403) {
+      return Exception('EMAIL_NOT_VERIFIED');
     }
 
     if (statusCode == 409) {
@@ -96,10 +108,19 @@ class AuthRepository {
       );
     }
 
+    if (error.type == DioExceptionType.connectionTimeout ||
+        error.type == DioExceptionType.receiveTimeout ||
+        error.type == DioExceptionType.sendTimeout) {
+      return Exception(
+        'Request timed out. Please try again.',
+      );
+    }
+
     return Exception(
       'Something went wrong. Please try again.',
     );
   }
+
 
   Future<void> resendVerificationEmail(
       String email,

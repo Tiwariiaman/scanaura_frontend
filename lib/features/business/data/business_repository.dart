@@ -183,4 +183,25 @@ class BusinessRepository {
         );
     }
   }
+
+  Future<Map<String, dynamic>> checkPublicSlug(
+      String slug,
+      ) async {
+    try {
+      final response =
+      await apiClient.get<Map<String, dynamic>>(
+        ApiConstants.publicSlugCheck,
+        queryParameters: {'slug': slug},
+      );
+
+      final body = response.data;
+      if (body == null || body['data'] is! Map) {
+        throw Exception('Unable to check business link.');
+      }
+
+      return Map<String, dynamic>.from(body['data'] as Map);
+    } on DioException catch (e) {
+      throw _handleError(e);
+    }
+  }
 }

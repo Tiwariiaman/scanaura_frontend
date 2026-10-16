@@ -35,6 +35,7 @@ class _ForgotPasswordScreenState
   // FORGOT PASSWORD
   // =========================================================
 
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) {
       return;
@@ -42,15 +43,11 @@ class _ForgotPasswordScreenState
 
     FocusScope.of(context).unfocus();
 
+    final email = _emailController.text.trim();
+
     final success = await ref
-        .read(
-      authNotifierProvider
-          .notifier,
-    )
-        .forgotPassword(
-      email:
-      _emailController.text.trim(),
-    );
+        .read(authNotifierProvider.notifier)
+        .forgotPassword(email: email);
 
     if (!mounted) {
       return;
@@ -60,28 +57,43 @@ class _ForgotPasswordScreenState
       setState(() {
         _submitted = true;
       });
+      return;
+    }
+
+    final authState = ref.read(authNotifierProvider);
+    final errorMessage = authState.errorMessage ?? '';
+
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+
+    if (errorMessage.contains('EMAIL_NOT_VERIFIED')) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Your email is not verified. Please verify it before resetting your password.',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+
+      context.push(
+        '/verify-email?email=${Uri.encodeQueryComponent(email)}',
+      );
 
       return;
     }
 
-    final authState =
-    ref.read(
-      authNotifierProvider,
-    );
-
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            authState.errorMessage ??
-                'Unable to send reset instructions.',
-          ),
-          behavior:
-          SnackBarBehavior.floating,
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          errorMessage.isNotEmpty
+              ? errorMessage
+              : 'Unable to send reset instructions. Please try again.',
         ),
-      );
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
+
 
   // =========================================================
   // EMAIL VALIDATION

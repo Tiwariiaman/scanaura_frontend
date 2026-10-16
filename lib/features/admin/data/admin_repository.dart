@@ -403,4 +403,34 @@ class AdminRepository {
       );
     }
   }
+
+  Future<String> loginAsBusiness(String businessId) async {
+    try {
+      final response = await apiClient.post<Map<String, dynamic>>(
+        '/api/v1/admin/businesses/$businessId/login-as',
+      );
+
+      final body = response.data;
+      final data = body?['data'];
+
+      if (data is! Map<String, dynamic>) {
+        throw Exception(
+          body?['message'] ?? 'Unable to open business session.',
+        );
+      }
+
+      final token = data['accessToken'];
+
+      if (token is! String || token.isEmpty) {
+        throw Exception('The server did not return a valid access token.');
+      }
+
+      return token;
+    } on DioException catch (e) {
+      throw _handleError(
+        e,
+        fallback: 'Unable to open business session.',
+      );
+    }
+  }
 }

@@ -382,4 +382,29 @@ class AdminNotifier
 
     return 'Something went wrong. Please try again.';
   }
+
+  Future<String?> loginAsBusiness(String businessId) async {
+    state = state.copyWith(
+      businessActionInProgress: true,
+      clearError: true,
+    );
+
+    try {
+      final token = await _repository.loginAsBusiness(businessId);
+
+      state = state.copyWith(
+        businessActionInProgress: false,
+        clearError: true,
+      );
+
+      return token;
+    } catch (e) {
+      state = state.copyWith(
+        businessActionInProgress: false,
+        errorMessage: _messageFromException(e),
+      );
+
+      return null;
+    }
+  }
 }

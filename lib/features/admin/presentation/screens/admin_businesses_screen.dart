@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../data/model/business_summary_response.dart';
 import '../providers/admin_notifier.dart';
 import '../providers/admin_state.dart';
@@ -54,6 +56,74 @@ class _AdminBusinessesScreenState
         .searchBusinesses(
       _searchController.text,
     );
+  }
+
+  // Login as Business
+  Future<void> _loginAsBusiness(
+      BusinessSummaryResponse business,
+      ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Login as Business?'),
+        content: Text(
+          'You will enter the business-owner dashboard for '
+              '"${business.businessName}". '
+              'You can return to the admin dashboard afterward.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Continue'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    final adminNotifier = ref.read(adminNotifierProvider.notifier);
+
+    final token = await adminNotifier.loginAsBusiness(
+      business.businessId,
+    );
+
+    if (!mounted) return;
+
+    if (token == null) {
+      final message = ref.read(adminNotifierProvider).errorMessage ??
+          'Unable to open business session.';
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+      return;
+    }
+
+    final entered = await ref
+        .read(authNotifierProvider.notifier)
+        .enterBusinessSupportSession(
+      businessAccessToken: token,
+    );
+
+    if (!mounted) return;
+
+    if (!entered) {
+      final message =
+          ref.read(authNotifierProvider).errorMessage ??
+              'Unable to switch to the business account.';
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+      return;
+    }
+
+    context.go('/dashboard');
   }
 
   // ============================================================
@@ -910,6 +980,13 @@ class _AdminBusinessesScreenState
             mainAxisSize:
             MainAxisSize.min,
             children: [
+              OutlinedButton.icon(
+                onPressed: state.businessActionInProgress
+                    ? null
+                    : () => _loginAsBusiness(business),
+                icon: const Icon(Icons.login_rounded, size: 18),
+                label: const Text('Login as Business'),
+              ),
               OutlinedButton(
                 onPressed:
                 state.businessActionInProgress
@@ -1156,6 +1233,18 @@ class _AdminBusinessesScreenState
                     label: const Text(
                       'Grant Subscription',
                     ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  height: compact ? 46 : 48,
+                  child: OutlinedButton.icon(
+                    onPressed: state.businessActionInProgress
+                        ? null
+                        : () => _loginAsBusiness(business),
+                    icon: const Icon(Icons.login_rounded),
+                    label: const Text('Login as Business'),
                   ),
                 ),
               ],

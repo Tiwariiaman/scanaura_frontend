@@ -278,6 +278,8 @@ class ApiConstants {
     return '$galleryBase/$businessId/reorder';
   }
 
+  static const String publicSlugCheck =
+      '$businessBase/public-slug/check';
 
 }
 

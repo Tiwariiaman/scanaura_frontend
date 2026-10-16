@@ -93,6 +93,7 @@ class BusinessRequest {
     this.whatsappEnabled,
     this.mapsEnabled,
     this.galleryEnabled,
+    this.publicSlug,
   });
 
   final String businessName;
@@ -138,6 +139,8 @@ class BusinessRequest {
   final bool? whatsappEnabled;
   final bool? mapsEnabled;
   final bool? galleryEnabled;
+
+  final String? publicSlug;
 
   Map<String, dynamic> toJson() {
     return {
@@ -185,6 +188,8 @@ class BusinessRequest {
       'whatsappEnabled': whatsappEnabled,
       'mapsEnabled': mapsEnabled,
       'galleryEnabled': galleryEnabled,
+
+      'publicSlug': publicSlug,
     };
   }
 }

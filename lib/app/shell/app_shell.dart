@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/providers/app_providers.dart';
 import '../../features/auth/presentation/providers/auth_notifier.dart';
 import '../../features/business/presentation/providers/business_notifier.dart';
 import '../../features/business/presentation/providers/business_state.dart';
@@ -82,6 +83,22 @@ class _AppShellState extends ConsumerState<AppShell> {
             .loadMyBusiness();
       }
     });
+  }
+
+  Future<void> _exitBusinessSupportSession() async {
+    final restored = await ref
+        .read(authNotifierProvider.notifier)
+        .exitBusinessSupportSession();
+
+    if (!mounted) return;
+
+    ref.invalidate(supportSessionActiveProvider);
+
+    if (restored) {
+      context.go('/admin');
+    } else {
+      context.go('/login');
+    }
   }
 
   // ============================================================
@@ -196,6 +213,10 @@ class _AppShellState extends ConsumerState<AppShell> {
     final location =
         GoRouterState.of(context).uri.path;
 
+    final supportSessionActive = ref.watch(
+      supportSessionActiveProvider,
+    ).valueOrNull ?? false;
+
     final selectedIndex =
     _selectedIndex(location);
 
@@ -236,7 +257,15 @@ class _AppShellState extends ConsumerState<AppShell> {
 
             body: SafeArea(
               top: false,
-              child: widget.child,
+              child: Column(
+                children: [
+                  if (supportSessionActive)
+                    _supportSessionBanner(),
+                  Expanded(
+                    child: widget.child,
+                  ),
+                ],
+              ),
             ),
 
             // floatingActionButton: _MobileSupportButton(
@@ -294,8 +323,12 @@ class _AppShellState extends ConsumerState<AppShell> {
                       ),
 
                       Expanded(
-                        child:
-                        widget.child,
+                        child: Column(
+                          children: [
+                            if (supportSessionActive) _supportSessionBanner(),
+                            Expanded(child: widget.child),
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -371,8 +404,12 @@ class _AppShellState extends ConsumerState<AppShell> {
                     ),
 
                     Expanded(
-                      child:
-                      widget.child,
+                      child: Column(
+                        children: [
+                          if (supportSessionActive) _supportSessionBanner(),
+                          Expanded(child: widget.child),
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -405,6 +442,40 @@ class _AppShellState extends ConsumerState<AppShell> {
               .endFloat,
         );
       },
+    );
+  }
+
+  Widget _supportSessionBanner() {
+    return Material(
+      color: const Color(0xFFFFF3CD),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 10,
+        ),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.admin_panel_settings_outlined,
+              color: Color(0xFF664D03),
+            ),
+            const SizedBox(width: 10),
+            const Expanded(
+              child: Text(
+                'Admin support session — viewing as this business',
+                style: TextStyle(
+                  color: Color(0xFF664D03),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: _exitBusinessSupportSession,
+              child: const Text('Exit Session'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

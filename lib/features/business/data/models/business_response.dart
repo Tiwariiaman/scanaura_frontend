@@ -42,6 +42,8 @@ class BusinessResponse {
     this.whatsappEnabled = false,
     this.mapsEnabled = false,
     this.galleryEnabled = false,
+
+    this.publicSlug,
   });
 
   final String id;
@@ -92,6 +94,8 @@ class BusinessResponse {
   final bool whatsappEnabled;
   final bool mapsEnabled;
   final bool galleryEnabled;
+
+  final String? publicSlug;
 
   factory BusinessResponse.fromJson(
       Map<String, dynamic> json,
@@ -197,6 +201,8 @@ class BusinessResponse {
 
       galleryEnabled:
       json['galleryEnabled'] as bool? ?? false,
+
+      publicSlug: json['publicSlug'] as String?,
     );
   }
 }

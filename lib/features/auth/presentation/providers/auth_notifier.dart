@@ -153,23 +153,18 @@ class AuthNotifier extends Notifier<AuthState> {
   }
 
   Future<void> logout() async {
-    final storage =
-    ref.read(secureStorageProvider);
+    final storage = ref.read(secureStorageProvider);
 
     await storage.deleteAccessToken();
     await storage.deleteRefreshToken();
+    await storage.clearPreservedAdminSession();
 
-    // Explicitly clear the previous user's
-    // role and identity.
     state = const AuthState(
-      status:
-      AuthStatus.unauthenticated,
+      status: AuthStatus.unauthenticated,
       role: UserRole.unknown,
     );
 
-    debugPrint(
-      'LOGOUT COMPLETE',
-    );
+    debugPrint('LOGOUT COMPLETE');
   }
 
   UserRole _extractRole(
@@ -324,6 +319,79 @@ class AuthNotifier extends Notifier<AuthState> {
       return false;
     }
   }
+  Future<bool> exitBusinessSupportSession() async {
+    final storage = ref.read(secureStorageProvider);
+
+    try {
+      final restored = await storage.restoreAdminSession();
+
+      if (!restored) {
+        state = const AuthState(
+          status: AuthStatus.unauthenticated,
+        );
+        return false;
+      }
+
+      await initialize();
+
+      return state.status == AuthStatus.authenticated &&
+          state.isAdmin;
+    } catch (e) {
+      debugPrint('EXIT SUPPORT SESSION FAILED: $e');
+
+      state = const AuthState(
+        status: AuthStatus.unauthenticated,
+      );
+
+      return false;
+    }
+  }
+
+  Future<bool> enterBusinessSupportSession({
+    required String businessAccessToken,
+  }) async {
+    final storage = ref.read(secureStorageProvider);
+
+    try {
+      // Only an authenticated admin can start this flow.
+      if (state.status != AuthStatus.authenticated ||
+          !state.isAdmin) {
+        return false;
+      }
+
+      final role = _extractRole(businessAccessToken);
+
+      // Never accept an admin or unknown-role token here.
+      if (role != UserRole.businessOwner) {
+        state = state.copyWith(
+          errorMessage: 'Invalid business-owner session token.',
+        );
+        return false;
+      }
+
+      await storage.beginBusinessSupportSession(
+        businessAccessToken: businessAccessToken,
+      );
+
+      // Trigger GoRouter's auth-state refresh.
+      state = AuthState(
+        status: AuthStatus.authenticated,
+        role: role,
+      );
+
+      debugPrint('Entered business support session.');
+      return true;
+    } catch (e) {
+      debugPrint('ENTER SUPPORT SESSION FAILED: $e');
+
+      state = state.copyWith(
+        errorMessage: _cleanErrorMessage(e),
+      );
+
+      return false;
+    }
+  }
+
 }
 
 final authNotifierProvider =

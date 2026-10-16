@@ -10,6 +10,7 @@ class BusinessReviewScreen extends ConsumerStatefulWidget {
   const BusinessReviewScreen({
     super.key,
     required this.businessName,
+    required this.publicSlug,
     required this.businessType,
     required this.phone,
     required this.whatsapp,
@@ -30,6 +31,7 @@ class BusinessReviewScreen extends ConsumerStatefulWidget {
   });
 
   final String businessName;
+  final String publicSlug;
   final BusinessType businessType;
   final String phone;
   final String whatsapp;
@@ -72,6 +74,9 @@ class _BusinessReviewScreenState
 
     final request = BusinessRequest(
       businessName: widget.businessName,
+      publicSlug: widget.publicSlug.isEmpty
+          ? null
+          : widget.publicSlug.trim().toLowerCase(),
       businessType: widget.businessType,
       phone: widget.phone,
 
@@ -293,6 +298,11 @@ class _BusinessReviewScreenState
                             context,
                             'Business name',
                             widget.businessName,
+                          ),
+                          _infoRow(
+                            context,
+                            'Public business link',
+                            '${widget.publicSlug}.scanaura.in',
                           ),
                           _infoRow(
                             context,

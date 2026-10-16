@@ -15,10 +15,12 @@ class BusinessDetailsScreen extends ConsumerStatefulWidget {
     required this.phone,
     required this.whatsapp,
     required this.email,
+    required this.publicSlug,
     this.isEditMode = false,
   });
 
   final String businessName;
+  final String publicSlug;
   final BusinessType businessType;
   final String phone;
   final String whatsapp;
@@ -179,6 +181,7 @@ class _BusinessDetailsScreenState extends ConsumerState<BusinessDetailsScreen> {
         phone: widget.phone,
         whatsapp: widget.whatsapp,
         email: widget.email,
+        publicSlug: widget.publicSlug,
         address: _addressController.text.trim(),
         city: _cityController.text.trim(),
         state: _stateController.text.trim(),
