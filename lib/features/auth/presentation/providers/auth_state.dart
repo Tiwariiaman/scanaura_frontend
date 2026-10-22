@@ -1,5 +1,4 @@
 
-
 import '../../data/models/user_role.dart';
 
 enum AuthStatus {
@@ -17,6 +16,7 @@ class AuthState {
     this.userName,
     this.userEmail,
     this.role = UserRole.unknown,
+    this.isSupportSession = false,
   });
 
   final AuthStatus status;
@@ -24,6 +24,7 @@ class AuthState {
   final String? userName;
   final String? userEmail;
   final UserRole role;
+  final bool isSupportSession;
 
   bool get isAuthenticated =>
       status == AuthStatus.authenticated;
@@ -43,6 +44,7 @@ class AuthState {
     String? userName,
     String? userEmail,
     UserRole? role,
+    bool? isSupportSession,
     bool clearError = false,
   }) {
     return AuthState(
@@ -53,6 +55,8 @@ class AuthState {
       userName: userName ?? this.userName,
       userEmail: userEmail ?? this.userEmail,
       role: role ?? this.role,
+      isSupportSession:
+      isSupportSession ?? this.isSupportSession,
     );
   }
 }

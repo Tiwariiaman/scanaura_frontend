@@ -646,7 +646,7 @@ class _CustomerLoyaltyPageState
               const SizedBox(height: 20),
 
               // ==================================================
-              // EARN VISIT POINTS
+              // EARN PURCHASE POINTS
               // ==================================================
 
               Container(
@@ -674,7 +674,7 @@ class _CustomerLoyaltyPageState
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            'Earn Today’s Points',
+                            'Earn Purchase Points',
                             style: theme.textTheme
                                 .titleMedium
                                 ?.copyWith(
@@ -689,7 +689,7 @@ class _CustomerLoyaltyPageState
                     const SizedBox(height: 10),
 
                     Text(
-                      'Generate a temporary QR and show it to the business to record today’s visit.',
+                      'Generate a QR after your purchase and show it to the business. The business will enter your bill amount to award points.',
                       style: theme.textTheme
                           .bodySmall
                           ?.copyWith(
@@ -713,7 +713,7 @@ class _CustomerLoyaltyPageState
                         label: Text(
                           _loading
                               ? 'Generating...'
-                              : 'Generate Today’s QR',
+                              : 'Generate Purchase QR',
                           style:
                           const TextStyle(
                             fontWeight:

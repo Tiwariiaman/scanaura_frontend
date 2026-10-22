@@ -226,6 +226,183 @@ class _AdminBusinessesScreenState
     return result == true;
   }
 
+
+  Future<void> _openChangePassword(
+      BusinessSummaryResponse business,
+      ) async {
+    final passwordController = TextEditingController();
+    final confirmPasswordController = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+
+    bool obscurePassword = true;
+    bool obscureConfirmPassword = true;
+    bool isSaving = false;
+
+    try {
+      final changed = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) {
+          return StatefulBuilder(
+            builder: (context, setDialogState) {
+              return AlertDialog(
+                title: const Text('Change Business Password'),
+                content: SizedBox(
+                  width: 400,
+                  child: Form(
+                    key: formKey,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            business.businessName,
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium,
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        TextFormField(
+                          controller: passwordController,
+                          obscureText: obscurePassword,
+                          enabled: !isSaving,
+                          decoration: InputDecoration(
+                            labelText: 'New Password',
+                            border: const OutlineInputBorder(),
+                            suffixIcon: IconButton(
+                              onPressed: () {
+                                setDialogState(() {
+                                  obscurePassword = !obscurePassword;
+                                });
+                              },
+                              icon: Icon(
+                                obscurePassword
+                                    ? Icons.visibility
+                                    : Icons.visibility_off,
+                              ),
+                            ),
+                          ),
+                          validator: (value) {
+                            final password = value ?? '';
+                            if (password.length < 8 ||
+                                password.length > 72) {
+                              return 'Password must be 8–72 characters.';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 16),
+                        TextFormField(
+                          controller: confirmPasswordController,
+                          obscureText: obscureConfirmPassword,
+                          enabled: !isSaving,
+                          decoration: InputDecoration(
+                            labelText: 'Confirm Password',
+                            border: const OutlineInputBorder(),
+                            suffixIcon: IconButton(
+                              onPressed: () {
+                                setDialogState(() {
+                                  obscureConfirmPassword =
+                                  !obscureConfirmPassword;
+                                });
+                              },
+                              icon: Icon(
+                                obscureConfirmPassword
+                                    ? Icons.visibility
+                                    : Icons.visibility_off,
+                              ),
+                            ),
+                          ),
+                          validator: (value) {
+                            if (value != passwordController.text) {
+                              return 'Passwords do not match.';
+                            }
+                            return null;
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: isSaving
+                        ? null
+                        : () => Navigator.of(dialogContext).pop(false),
+                    child: const Text('Cancel'),
+                  ),
+                  FilledButton(
+                    onPressed: isSaving
+                        ? null
+                        : () async {
+                      if (!formKey.currentState!.validate()) {
+                        return;
+                      }
+
+                      setDialogState(() => isSaving = true);
+
+                      final success = await ref
+                          .read(adminNotifierProvider.notifier)
+                          .changeBusinessPassword(
+                        businessId: business.businessId,
+                        newPassword: passwordController.text,
+                      );
+
+                      if (!dialogContext.mounted) return;
+
+                      if (success) {
+                        Navigator.of(dialogContext).pop(true);
+                      } else {
+                        final message = ref
+                            .read(adminNotifierProvider)
+                            .errorMessage ??
+                            'Unable to change password.';
+
+                        setDialogState(() => isSaving = false);
+
+                        ScaffoldMessenger.of(this.context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            SnackBar(content: Text(message)),
+                          );
+                      }
+                    },
+                    child: isSaving
+                        ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                      ),
+                    )
+                        : const Text('Save Password'),
+                  ),
+                ],
+              );
+            },
+          );
+        },
+      );
+
+      if (!mounted || changed != true) return;
+
+      ScaffoldMessenger.of(this.context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              'Password changed for ${business.businessName}.',
+            ),
+          ),
+        );
+    } finally {
+      passwordController.dispose();
+      confirmPasswordController.dispose();
+    }
+  }
+
   // ============================================================
   // GRANT SUBSCRIPTION
   // ============================================================
@@ -987,6 +1164,14 @@ class _AdminBusinessesScreenState
                 icon: const Icon(Icons.login_rounded, size: 18),
                 label: const Text('Login as Business'),
               ),
+              OutlinedButton.icon(
+                onPressed: state.businessActionInProgress
+                    ? null
+                    : () => _openChangePassword(business),
+                icon: const Icon(Icons.lock_reset, size: 18),
+                label: const Text('Change Password'),
+              ),
+              const SizedBox(width: 8),
               OutlinedButton(
                 onPressed:
                 state.businessActionInProgress
@@ -1245,6 +1430,18 @@ class _AdminBusinessesScreenState
                         : () => _loginAsBusiness(business),
                     icon: const Icon(Icons.login_rounded),
                     label: const Text('Login as Business'),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: OutlinedButton.icon(
+                    onPressed: state.businessActionInProgress
+                        ? null
+                        : () => _openChangePassword(business),
+                    icon: const Icon(Icons.lock_reset),
+                    label: const Text('Change Password'),
                   ),
                 ),
               ],
@@ -1767,4 +1964,6 @@ class _DetailRow extends StatelessWidget {
       ),
     );
   }
+
+
 }

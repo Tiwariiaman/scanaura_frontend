@@ -117,6 +117,71 @@ class _BusinessLoyaltyVerifyPageState
   }
 
   // ============================================================
+  Future<double?> _askBillAmount() async {
+    final controller = TextEditingController();
+    String? validationMessage;
+
+    final amount = await showDialog<double>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: const Text('Enter bill amount'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('₹1 spent = 1 loyalty point. Enter the final bill amount.'),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: controller,
+                    autofocus: true,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: InputDecoration(
+                      labelText: 'Bill amount (₹)',
+                      prefixText: '₹ ',
+                      border: const OutlineInputBorder(),
+                      errorText: validationMessage,
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () {
+                    final parsed = double.tryParse(
+                      controller.text.trim().replaceAll(',', ''),
+                    );
+                    if (parsed == null ||
+                        !parsed.isFinite ||
+                        parsed < 1 ||
+                        parsed > 1000000) {
+                      setDialogState(() {
+                        validationMessage = 'Enter an amount from ₹1 to ₹10,00,000.';
+                      });
+                      return;
+                    }
+                    Navigator.of(dialogContext).pop(parsed);
+                  },
+                  child: const Text('Verify purchase'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    controller.dispose();
+    return amount;
+  }
+
   // VERIFY CUSTOMER VISIT QR
   // ============================================================
 
@@ -127,8 +192,15 @@ class _BusinessLoyaltyVerifyPageState
       ) async {
     try {
       debugPrint(
-        'LOYALTY DEBUG VERIFY: visit QR detected',
+        'LOYALTY DEBUG VERIFY: purchase QR detected',
       );
+
+      final billAmount = await _askBillAmount();
+      if (!mounted) return;
+      if (billAmount == null) {
+        setState(() => _processing = false);
+        return;
+      }
 
       final customer =
       await _apiService.verifyLoyaltyQr(
@@ -139,6 +211,7 @@ class _BusinessLoyaltyVerifyPageState
             'version': version,
           },
         ),
+        billAmount: billAmount,
       );
 
       debugPrint(
@@ -165,15 +238,20 @@ class _BusinessLoyaltyVerifyPageState
       }
 
       await _showVerificationSuccessPopup(
-        title: 'Visit Verified',
+        title: 'Purchase Verified',
         message:
-        'Today\'s loyalty points have been added successfully.',
+        'Purchase recorded and loyalty points added successfully.',
         icon: Icons.check_circle_rounded,
         details: [
           _PopupDetail(
             icon: Icons.person_outline_rounded,
             label: 'Customer',
             value: customer.customerName,
+          ),
+          _PopupDetail(
+            icon: Icons.receipt_long_rounded,
+            label: 'Bill amount',
+            value: '₹${billAmount.toStringAsFixed(2)}',
           ),
           _PopupDetail(
             icon: Icons.stars_rounded,

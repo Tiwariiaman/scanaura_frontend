@@ -6,6 +6,7 @@ import '../../core/constants/api_constants.dart';
 import '../../features/activity/loyalty/presentation/pages/business_loyalty_management_page.dart';
 import '../../features/activity/loyalty/presentation/pages/business_loyalty_scanner_page.dart';
 import '../../features/activity/loyalty/presentation/pages/business_loyalty_verify_page.dart';
+import '../../features/activity/scratch/presentation/pages/business_scratch_card_page.dart';
 
 import '../../features/activity/loyalty/presentation/pages/customer_visit_verification_result_page.dart';
 import '../../features/activity/presentation/page/activity_page.dart';
@@ -555,6 +556,11 @@ class AppRouter {
             ),
 
             // ------------------------------------------------------
+            GoRoute(
+              path: '/activity/scratch',
+              builder: (context, state) => const BusinessScratchCardPage(),
+            ),
+
             // BUSINESS LOYALTY MANAGEMENT / VERIFY
             // ------------------------------------------------------
 

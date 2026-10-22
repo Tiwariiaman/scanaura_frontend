@@ -85,6 +85,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     });
   }
 
+
   Future<void> _exitBusinessSupportSession() async {
     final restored = await ref
         .read(authNotifierProvider.notifier)
@@ -92,14 +93,13 @@ class _AppShellState extends ConsumerState<AppShell> {
 
     if (!mounted) return;
 
-    ref.invalidate(supportSessionActiveProvider);
-
     if (restored) {
       context.go('/admin');
     } else {
       context.go('/login');
     }
   }
+
 
   // ============================================================
   // SELECTED NAVIGATION
@@ -213,9 +213,8 @@ class _AppShellState extends ConsumerState<AppShell> {
     final location =
         GoRouterState.of(context).uri.path;
 
-    final supportSessionActive = ref.watch(
-      supportSessionActiveProvider,
-    ).valueOrNull ?? false;
+    final authState = ref.watch(authNotifierProvider);
+    final supportSessionActive = authState.isSupportSession;
 
     final selectedIndex =
     _selectedIndex(location);

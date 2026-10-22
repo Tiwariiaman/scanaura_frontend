@@ -19,8 +19,15 @@ class BusinessLoyaltyApiService {
 
   Future<LoyaltyCustomerResponse> verifyLoyaltyQr({
     required String qrPayload,
+    required double billAmount,
   }) async {
     final payload = qrPayload.trim();
+
+    if (!billAmount.isFinite || billAmount <= 0 || billAmount > 1000000) {
+      throw const LoyaltyApiException(
+        message: 'Bill amount must be between ₹1 and ₹10,00,000.',
+      );
+    }
 
     if (payload.isEmpty) {
       throw const LoyaltyApiException(
@@ -73,6 +80,7 @@ class BusinessLoyaltyApiService {
         '/api/activity/loyalty/visit/verify',
         data: <String, dynamic>{
           'qrToken': qrToken.trim(),
+          'billAmount': billAmount,
         },
       );
 
@@ -121,14 +129,14 @@ class BusinessLoyaltyApiService {
   // Visit QR:
   //   SCANAURA_LOYALTY_VISIT
   //   -> /visit/verify
-  //   -> awards daily points
+  //   -> awards points based on bill amount (₹1 spent = 1 point)
   //
   // Reward QR:
   //   SCANAURA_LOYALTY_CLAIM
   //   -> /claim/verify
   //   -> grants the already-claimed reward
   //
-  // Reward verification does NOT award visit points.
+  // Reward verification does NOT award purchase points.
   // ============================================================
 
   Future<Map<String, dynamic>> verifyRewardQr({

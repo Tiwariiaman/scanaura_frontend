@@ -281,5 +281,16 @@ class ApiConstants {
   static const String publicSlugCheck =
       '$businessBase/public-slug/check';
 
+
+  // ============================================================
+  // SCRATCH CARD
+  // ============================================================
+
+  static const String scratchSettings = '/api/activity/scratch';
+  static const String scratchPlays = '/api/activity/scratch/plays';
+  static const String scratchRedeem = '/api/activity/scratch/redeem';
+  static const String publicScratch = '/api/public/scratch';
+  static const String publicScratchPlay = '/api/public/scratch/play';
+
 }
 

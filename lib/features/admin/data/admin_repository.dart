@@ -433,4 +433,25 @@ class AdminRepository {
       );
     }
   }
+
+
+  Future<void> changeBusinessPassword({
+    required String businessId,
+    required String newPassword,
+  }) async {
+    try {
+      await apiClient.patch<Map<String, dynamic>>(
+        '/api/v1/admin/businesses/$businessId/password',
+        data: {
+          'newPassword': newPassword,
+        },
+      );
+    } on DioException catch (e) {
+      throw _handleError(
+        e,
+        fallback: 'Unable to change business password.',
+      );
+    }
+  }
+
 }

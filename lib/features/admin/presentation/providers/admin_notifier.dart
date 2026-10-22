@@ -407,4 +407,37 @@ class AdminNotifier
       return null;
     }
   }
+
+
+  Future<bool> changeBusinessPassword({
+    required String businessId,
+    required String newPassword,
+  }) async {
+    state = state.copyWith(
+      businessActionInProgress: true,
+      clearError: true,
+    );
+
+    try {
+      await _repository.changeBusinessPassword(
+        businessId: businessId,
+        newPassword: newPassword,
+      );
+
+      state = state.copyWith(
+        businessActionInProgress: false,
+        clearError: true,
+      );
+
+      return true;
+    } catch (e) {
+      state = state.copyWith(
+        businessActionInProgress: false,
+        errorMessage: _messageFromException(e),
+      );
+
+      return false;
+    }
+  }
+
 }

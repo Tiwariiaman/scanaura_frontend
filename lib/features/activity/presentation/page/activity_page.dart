@@ -63,14 +63,30 @@ class ActivityScreen extends StatelessWidget {
               _ActivityCard(
                 icon: Icons.loyalty_rounded,
                 title: 'Customer Loyalty',
-                subtitle: 'Reward customers for returning visits.',
+                subtitle: 'Reward customers based on their purchases.',
                 description:
-                'Give customers loyalty points on visits and let them redeem rewards you define.',
+                'Award loyalty points based on customer bill amounts and let customers redeem rewards you define.',
                 iconBackground: colorScheme.primaryContainer,
                 iconColor: colorScheme.primary,
                 actionLabel: 'Manage Loyalty',
                 onTap: () {
                   context.push('/activity/loyalty');
+                },
+              ),
+
+              const SizedBox(height: 16),
+
+              _ActivityCard(
+                icon: Icons.card_giftcard_rounded,
+                title: 'Scratch Card',
+                subtitle: 'Let customers play and win rewards.',
+                description:
+                    'Create a simple Scratch & Win campaign with up to 6 reward names and review recent plays.',
+                iconBackground: colorScheme.tertiaryContainer,
+                iconColor: colorScheme.tertiary,
+                actionLabel: 'Manage Scratch Card',
+                onTap: () {
+                  context.push('/activity/scratch');
                 },
               ),
 

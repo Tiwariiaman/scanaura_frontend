@@ -14,6 +14,7 @@ class AuthNotifier extends Notifier<AuthState> {
     return const AuthState();
   }
 
+
   Future<void> initialize() async {
     // This should only be called once during app startup.
     state = const AuthState(
@@ -21,37 +22,42 @@ class AuthNotifier extends Notifier<AuthState> {
     );
 
     try {
-      final storage =
-      ref.read(secureStorageProvider);
+      final storage = ref.read(secureStorageProvider);
 
-      final token =
-      await storage.getAccessToken();
+      final token = await storage.getAccessToken();
 
       if (token == null || token.isEmpty) {
         state = const AuthState(
           status: AuthStatus.unauthenticated,
+          role: UserRole.unknown,
+          isSupportSession: false,
         );
         return;
       }
 
       final role = _extractRole(token);
 
+      final isSupportSession =
+      await storage.isBusinessSupportSessionActive();
+
       state = AuthState(
         status: AuthStatus.authenticated,
         role: role,
+        isSupportSession: isSupportSession,
       );
 
       debugPrint(
-        'AUTH INITIALIZED: role=$role',
+        'AUTH INITIALIZED: role=$role, '
+            'supportSession=$isSupportSession',
       );
     } catch (e) {
       state = const AuthState(
         status: AuthStatus.unauthenticated,
+        role: UserRole.unknown,
+        isSupportSession: false,
       );
 
-      debugPrint(
-        'AUTH INITIALIZE FAILED: $e',
-      );
+      debugPrint('AUTH INITIALIZE FAILED: $e');
     }
   }
 

@@ -28,7 +28,6 @@ class _BusinessLoyaltyManagementPageState
   bool _deletingReward = false;
 
   bool _enabled = false;
-  int _pointsPerVisit = 10;
 
   List<LoyaltyRewardResponse> _rewards = [];
 
@@ -75,7 +74,6 @@ class _BusinessLoyaltyManagementPageState
 
       setState(() {
         _enabled = settings.enabled;
-        _pointsPerVisit = settings.pointsPerVisit;
         _rewards = rewards;
       });
     } catch (e) {
@@ -146,7 +144,6 @@ class _BusinessLoyaltyManagementPageState
 
       setState(() {
         _enabled = settings.enabled;
-        _pointsPerVisit = settings.pointsPerVisit;
       });
 
       _showMessage(
@@ -847,7 +844,7 @@ class _BusinessLoyaltyManagementPageState
                     CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '$_pointsPerVisit points',
+                        '₹1 spent = 1 point',
                         style:
                         theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w900,
@@ -855,7 +852,7 @@ class _BusinessLoyaltyManagementPageState
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'earned per daily visit',
+                        'points are based on the customer bill',
                         style:
                         theme.textTheme.bodySmall?.copyWith(
                           color: colorScheme
@@ -876,7 +873,7 @@ class _BusinessLoyaltyManagementPageState
           const SizedBox(height: 12),
 
           Text(
-            'Customers can earn visit points once per business per day.',
+            'Scan the customer QR after a purchase and enter the bill amount. Points are calculated from the bill amount.',
             style: theme.textTheme.bodySmall?.copyWith(
               color: colorScheme.onSurfaceVariant,
               height: 1.4,
