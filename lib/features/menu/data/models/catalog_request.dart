@@ -3,7 +3,7 @@ class CatalogRequest {
     this.categoryId,
     required this.name,
     this.description,
-    required this.price,
+    this.price,
     this.imageUrl,
     this.veg = true,
     this.available = true,
@@ -16,7 +16,7 @@ class CatalogRequest {
   final String? categoryId;
   final String name;
   final String? description;
-  final double price;
+  final double? price;
   final String? imageUrl;
   final bool veg;
   final bool available;

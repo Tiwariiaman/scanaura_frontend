@@ -44,6 +44,12 @@ class BusinessResponse {
     this.galleryEnabled = false,
 
     this.publicSlug,
+    this.dineInEnabled = true,
+    this.takeawayEnabled = true,
+    this.deliveryEnabled = true,
+    this.roomServiceEnabled = true,
+    this.selfServiceEnabled = true,
+    this.pickupEnabled = true,
   });
 
   final String id;
@@ -96,6 +102,12 @@ class BusinessResponse {
   final bool galleryEnabled;
 
   final String? publicSlug;
+  final bool dineInEnabled;
+  final bool takeawayEnabled;
+  final bool deliveryEnabled;
+  final bool roomServiceEnabled;
+  final bool selfServiceEnabled;
+  final bool pickupEnabled;
 
   factory BusinessResponse.fromJson(
       Map<String, dynamic> json,
@@ -203,6 +215,12 @@ class BusinessResponse {
       json['galleryEnabled'] as bool? ?? false,
 
       publicSlug: json['publicSlug'] as String?,
+      dineInEnabled: json['dineInEnabled'] as bool? ?? true,
+      takeawayEnabled: json['takeawayEnabled'] as bool? ?? true,
+      deliveryEnabled: json['deliveryEnabled'] as bool? ?? true,
+      roomServiceEnabled: json['roomServiceEnabled'] as bool? ?? true,
+      selfServiceEnabled: json['selfServiceEnabled'] as bool? ?? true,
+      pickupEnabled: json['pickupEnabled'] as bool? ?? true,
     );
   }
 }

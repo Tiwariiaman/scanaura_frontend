@@ -242,13 +242,13 @@ class AiImportReviewScreen extends ConsumerWidget {
                       Text(
                         item.price != null
                             ? '₹${item.price!.toStringAsFixed(2)}'
-                            : 'Price missing',
+                            : 'NA',
                         style: TextStyle(
                           fontWeight:
                           FontWeight.w700,
                           color: item.price != null
                               ? null
-                              : Colors.red,
+                              : Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -464,6 +464,8 @@ class _VegIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Non-food catalogue items intentionally have no veg classification.
+    if (veg == null) return const SizedBox.shrink();
     final isVeg = veg == true;
 
     return Container(

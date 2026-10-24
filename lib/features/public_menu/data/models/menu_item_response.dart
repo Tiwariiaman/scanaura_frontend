@@ -1,5 +1,6 @@
 class MenuItemResponse {
   const MenuItemResponse({
+    this.id,
     required this.name,
     required this.description,
     required this.price,
@@ -8,11 +9,14 @@ class MenuItemResponse {
     required this.available,
     required this.bestSeller,
     required this.recommended,
+    this.priceAvailable = true,
   });
 
+  final String? id;
   final String name;
   final String? description;
   final double price;
+  final bool priceAvailable;
   final String? imageUrl;
   final bool veg;
   final bool available;
@@ -23,6 +27,7 @@ class MenuItemResponse {
       Map<String, dynamic> json,
       ) {
     return MenuItemResponse(
+      id: json['id']?.toString(),
       name:
       json['name'] as String? ?? '',
       description:
@@ -31,6 +36,7 @@ class MenuItemResponse {
       (json['price'] as num?)
           ?.toDouble() ??
           0,
+      priceAvailable: json['price'] != null,
       imageUrl:
       json['imageUrl'] as String?,
       veg:
@@ -49,9 +55,10 @@ class MenuItemResponse {
 
   Map<String, dynamic> toJson() {
     return {
+      'id': id,
       'name': name,
       'description': description,
-      'price': price,
+      'price': priceAvailable ? price : null,
       'imageUrl': imageUrl,
       'veg': veg,
       'available': available,

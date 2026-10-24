@@ -15,11 +15,11 @@ Future<void> main() async {
 
   final container = ProviderContainer();
 
-  if (!kIsWeb) {
-    await container
-        .read(authNotifierProvider.notifier)
-        .initialize();
-  }
+  // Restore the saved session before choosing the first route on every
+  // platform. Skipping this on web makes every hard refresh appear logged out.
+  await container
+      .read(authNotifierProvider.notifier)
+      .initialize();
 
   bool introSeen = false;
 

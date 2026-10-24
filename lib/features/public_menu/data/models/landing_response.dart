@@ -5,6 +5,7 @@ class LandingResponse {
     required this.businessId,
     required this.businessName,
     required this.businessType,
+    this.publicSlug,
 
     // Business
     this.city,
@@ -33,6 +34,12 @@ class LandingResponse {
     this.callEnabled = false,
     this.whatsapp,
     this.whatsappEnabled = false,
+    this.dineInEnabled = true,
+    this.takeawayEnabled = true,
+    this.deliveryEnabled = true,
+    this.roomServiceEnabled = true,
+    this.selfServiceEnabled = true,
+    this.pickupEnabled = true,
 
     // Address
     this.address,
@@ -59,6 +66,7 @@ class LandingResponse {
   final String businessId;
   final String businessName;
   final String businessType;
+  final String? publicSlug;
   final String? city;
   final String? logoUrl;
 
@@ -107,6 +115,12 @@ class LandingResponse {
 
   final String? whatsapp;
   final bool whatsappEnabled;
+  final bool dineInEnabled;
+  final bool takeawayEnabled;
+  final bool deliveryEnabled;
+  final bool roomServiceEnabled;
+  final bool selfServiceEnabled;
+  final bool pickupEnabled;
 
   // ============================================================
   // ADDRESS
@@ -157,6 +171,9 @@ class LandingResponse {
 
       businessName:
       json['businessName']?.toString() ?? '',
+
+      publicSlug:
+      _nullableString(json['publicSlug']),
 
       businessType:
       json['businessType']?.toString() ?? 'OTHER',
@@ -248,6 +265,12 @@ class LandingResponse {
 
       whatsappEnabled:
       json['whatsappEnabled'] == true,
+      dineInEnabled: json['dineInEnabled'] as bool? ?? true,
+      takeawayEnabled: json['takeawayEnabled'] as bool? ?? true,
+      deliveryEnabled: json['deliveryEnabled'] as bool? ?? true,
+      roomServiceEnabled: json['roomServiceEnabled'] as bool? ?? true,
+      selfServiceEnabled: json['selfServiceEnabled'] as bool? ?? true,
+      pickupEnabled: json['pickupEnabled'] as bool? ?? true,
 
       // ----------------------------------------------------------
       // ADDRESS
@@ -365,6 +388,12 @@ class LandingResponse {
       'whatsapp': whatsapp,
       'whatsappEnabled':
       whatsappEnabled,
+      'dineInEnabled': dineInEnabled,
+      'takeawayEnabled': takeawayEnabled,
+      'deliveryEnabled': deliveryEnabled,
+      'roomServiceEnabled': roomServiceEnabled,
+      'selfServiceEnabled': selfServiceEnabled,
+      'pickupEnabled': pickupEnabled,
 
       // ----------------------------------------------------------
       // ADDRESS

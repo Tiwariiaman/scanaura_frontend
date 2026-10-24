@@ -8,12 +8,14 @@ class MenuItemCard extends StatelessWidget {
     required this.item,
     required this.showVegIndicator,
     required this.onEdit,
+    required this.onShare,
     required this.onDelete,
     required this.onAvailabilityChanged,
   });
 
   final CatalogResponse item;
   final VoidCallback onEdit;
+  final VoidCallback onShare;
   final VoidCallback onDelete;
   final ValueChanged<bool> onAvailabilityChanged;
   final bool showVegIndicator;
@@ -264,6 +266,12 @@ class MenuItemCard extends StatelessWidget {
         const SizedBox(width: 8),
 
         IconButton(
+          tooltip: 'Share item on WhatsApp',
+          onPressed: onShare,
+          icon: const Icon(Icons.share_rounded),
+          color: theme.colorScheme.primary,
+        ),
+        IconButton(
           tooltip: 'Delete item',
           onPressed: onDelete,
           icon: Icon(
@@ -357,7 +365,7 @@ class MenuItemCard extends StatelessWidget {
           CrossAxisAlignment.center,
           children: [
             Text(
-              '₹${item.price.toStringAsFixed(2)}',
+              item.priceAvailable ? '₹${item.price.toStringAsFixed(2)}' : 'NA',
               style: const TextStyle(
                 fontSize: 17,
                 fontWeight:
@@ -436,16 +444,24 @@ class MenuItemCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // DELETE — separate top-right action
-          Align(
-            alignment: Alignment.topRight,
-            child: IconButton(
-              tooltip: 'Delete item',
-              onPressed: onDelete,
-              icon: Icon(
-                Icons.delete_outline_rounded,
-                color: theme.colorScheme.error,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              IconButton(
+                tooltip: 'Share item on WhatsApp',
+                onPressed: onShare,
+                icon: const Icon(Icons.share_rounded),
+                color: theme.colorScheme.primary,
               ),
-            ),
+              IconButton(
+                tooltip: 'Delete item',
+                onPressed: onDelete,
+                icon: Icon(
+                  Icons.delete_outline_rounded,
+                  color: theme.colorScheme.error,
+                ),
+              ),
+            ],
           ),
 
           const SizedBox(height: 12),

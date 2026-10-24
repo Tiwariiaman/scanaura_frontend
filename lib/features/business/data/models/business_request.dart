@@ -94,6 +94,12 @@ class BusinessRequest {
     this.mapsEnabled,
     this.galleryEnabled,
     this.publicSlug,
+    this.dineInEnabled,
+    this.takeawayEnabled,
+    this.deliveryEnabled,
+    this.roomServiceEnabled,
+    this.selfServiceEnabled,
+    this.pickupEnabled,
   });
 
   final String businessName;
@@ -141,6 +147,12 @@ class BusinessRequest {
   final bool? galleryEnabled;
 
   final String? publicSlug;
+  final bool? dineInEnabled;
+  final bool? takeawayEnabled;
+  final bool? deliveryEnabled;
+  final bool? roomServiceEnabled;
+  final bool? selfServiceEnabled;
+  final bool? pickupEnabled;
 
   Map<String, dynamic> toJson() {
     return {
@@ -190,6 +202,12 @@ class BusinessRequest {
       'galleryEnabled': galleryEnabled,
 
       'publicSlug': publicSlug,
+      'dineInEnabled': dineInEnabled,
+      'takeawayEnabled': takeawayEnabled,
+      'deliveryEnabled': deliveryEnabled,
+      'roomServiceEnabled': roomServiceEnabled,
+      'selfServiceEnabled': selfServiceEnabled,
+      'pickupEnabled': pickupEnabled,
     };
   }
 }

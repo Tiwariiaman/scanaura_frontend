@@ -15,7 +15,7 @@ NotifierProvider<PublicNotifier, PublicState>(
 );
 
 class PublicNotifier extends Notifier<PublicState> {
-  late final PublicRepository _repository;
+  late PublicRepository _repository;
 
   @override
   PublicState build() {

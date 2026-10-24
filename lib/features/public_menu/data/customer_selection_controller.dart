@@ -17,6 +17,11 @@ class CustomerSelectionController {
 
   bool get isEmpty => _items.isEmpty;
 
+  bool get hasUnknownPrice {
+    return selectedItems.any((item) => item.unitPrice == null);
+  }
+
+
   bool get isNotEmpty => _items.isNotEmpty;
 
   int get selectedItemCount => _items.length;

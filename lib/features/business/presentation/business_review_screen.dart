@@ -27,6 +27,12 @@ class BusinessReviewScreen extends ConsumerStatefulWidget {
     required this.googleMapsUrl,
     this.googleReviewEnabled,
     this.paymentEnabled,
+    this.dineInEnabled,
+    this.takeawayEnabled,
+    this.deliveryEnabled,
+    this.roomServiceEnabled,
+    this.selfServiceEnabled,
+    this.pickupEnabled,
     this.isEditMode = false,
   });
 
@@ -48,6 +54,12 @@ class BusinessReviewScreen extends ConsumerStatefulWidget {
   final String googleMapsUrl;
   final bool? googleReviewEnabled;
   final bool? paymentEnabled;
+  final bool? dineInEnabled;
+  final bool? takeawayEnabled;
+  final bool? deliveryEnabled;
+  final bool? roomServiceEnabled;
+  final bool? selfServiceEnabled;
+  final bool? pickupEnabled;
   final bool isEditMode;
 
   @override
@@ -133,6 +145,12 @@ class _BusinessReviewScreenState
 
       paymentEnabled:
       widget.paymentEnabled,
+      dineInEnabled: widget.dineInEnabled,
+      takeawayEnabled: widget.takeawayEnabled,
+      deliveryEnabled: widget.deliveryEnabled,
+      roomServiceEnabled: widget.roomServiceEnabled,
+      selfServiceEnabled: widget.selfServiceEnabled,
+      pickupEnabled: widget.pickupEnabled,
     );
 
     final notifier = ref.read(

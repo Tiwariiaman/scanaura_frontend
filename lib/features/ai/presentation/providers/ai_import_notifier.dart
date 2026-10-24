@@ -26,7 +26,7 @@ NotifierProvider<
 
 class AiImportNotifier
     extends Notifier<AiImportState> {
-  late final AiImportRepository _repository;
+  late AiImportRepository _repository;
 
   @override
   AiImportState build() {
@@ -91,6 +91,16 @@ class AiImportNotifier
 
       return null;
     }
+  }
+
+  void setManualMenuResponse(AiMenuResponse response) {
+    state = state.copyWith(
+      status: AiImportStatus.analyzed,
+      menuResponse: response,
+      clearError: true,
+      clearMenuResponse: false,
+      overwriteExistingMenu: false,
+    );
   }
 
   Future<bool> importMenu() async {

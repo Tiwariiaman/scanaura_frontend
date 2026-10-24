@@ -10,7 +10,7 @@ NotifierProvider<QrNotifier, QrState>(
 );
 
 class QrNotifier extends Notifier<QrState> {
-  late final QrRepository _repository;
+  late QrRepository _repository;
 
   @override
   QrState build() {

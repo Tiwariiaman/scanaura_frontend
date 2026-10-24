@@ -173,6 +173,15 @@ class ApiClient {
   }
 
   // ------------------------------------------------------------
+  // PUBLIC SESSION RESTORE HELPER
+  // ------------------------------------------------------------
+
+  /// Refreshes an expired/missing access token using the persisted
+  /// refresh token. Used during startup so an expired access token
+  /// does not make a saved session appear logged out.
+  Future<String?> refreshAccessToken() => _getRefreshedAccessToken();
+
+  // ------------------------------------------------------------
   // REFRESH ACCESS TOKEN
   // ------------------------------------------------------------
 

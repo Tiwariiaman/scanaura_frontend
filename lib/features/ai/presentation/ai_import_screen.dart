@@ -7,6 +7,7 @@ import '../data/ai_file_service.dart';
 import '../data/ai_image_compressor.dart';
 import 'ai_import_preview_screen.dart';
 import 'ai_import_review_screen.dart';
+import 'ai_import_paste_screen.dart';
 import 'providers/ai_import_notifier.dart';
 
 class AiImportScreen extends ConsumerStatefulWidget {
@@ -252,6 +253,23 @@ class _AiImportScreenState
                 onTap: _isProcessing
                     ? null
                     : _pickFromGalleryOrFile,
+              ),
+
+              const SizedBox(height: 16),
+
+              _ActionCard(
+                icon: Icons.content_paste_rounded,
+                title: 'Paste AI-Generated Text',
+                subtitle: 'Use ChatGPT or Gemini output when menu scanning is unavailable',
+                onTap: _isProcessing
+                    ? null
+                    : () async {
+                        await Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const AiImportPasteScreen(),
+                          ),
+                        );
+                      },
               ),
 
               if (_isProcessing) ...[

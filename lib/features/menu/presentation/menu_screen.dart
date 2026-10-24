@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:scanaura_frontend/features/menu/data/models/catalog_response.dart';
 
 import '../../business/presentation/providers/business_notifier.dart';
+import '../../qr/presentation/providers/qr_notifier.dart';
 import '../widgets/menu_empty_state.dart';
 import '../widgets/menu_filter_chips.dart';
 import '../widgets/menu_item_card.dart';
@@ -370,6 +372,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                       '/menu/edit/${item.id}',
                     );
                   },
+                  onShare: () => _shareItemOnWhatsApp(context, item),
                   onDelete: () {
                     _confirmDelete(
                       context,
@@ -389,6 +392,61 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _shareItemOnWhatsApp(
+    BuildContext context,
+    CatalogResponse item,
+  ) async {
+    final qrNotifier = ref.read(qrNotifierProvider.notifier);
+    var qr = ref.read(qrNotifierProvider).digitalQr;
+    if (qr == null || qr.qrCode.trim().isEmpty) {
+      await qrNotifier.loadQr();
+      qr = ref.read(qrNotifierProvider).digitalQr;
+    }
+
+    if (qr == null || qr.qrCode.trim().isEmpty) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Unable to create the item link. Please refresh your QR codes and try again.')),
+        );
+      }
+      return;
+    }
+
+    final itemUrl = Uri.https(
+      'scanaura.in',
+      '/q/${qr.qrCode}/menu',
+      {'itemId': item.id},
+    ).toString();
+    final businessName = ref.read(businessNotifierProvider).business?.businessName;
+    final priceText = item.priceAvailable
+        ? 'Price: ₹${item.price.toStringAsFixed(2)}'
+        : 'Price: Please contact the business';
+    final message = 'Check out ${item.name}'
+        '${businessName == null || businessName.trim().isEmpty ? '' : ' at ${businessName.trim()}'}!\n'
+        '$priceText\n$itemUrl\nShared via ScanAura.';
+    final whatsappUri = Uri.parse(
+      'https://wa.me/?text=${Uri.encodeComponent(message)}',
+    );
+
+    try {
+      final launched = await launchUrl(
+        whatsappUri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Unable to open WhatsApp. Please try again.')),
+        );
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Unable to open WhatsApp. Please try again.')),
+        );
+      }
+    }
   }
 
   // ============================================================

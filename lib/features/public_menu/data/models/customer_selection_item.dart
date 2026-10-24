@@ -12,7 +12,6 @@ class CustomerSelectionItem {
   final int quantity;
 
   bool get hasPrice => unitPrice > 0;
-
   double get estimatedTotal => unitPrice * quantity;
 
   CustomerSelectionItem copyWith({

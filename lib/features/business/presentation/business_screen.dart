@@ -33,6 +33,7 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
 
   bool _callUpdating = false;
   bool _whatsappUpdating = false;
+  bool _orderUpdating = false;
   bool _mapsUpdating = false;
   bool _galleryUpdating = false;
 
@@ -134,6 +135,13 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
   // ============================================================
 
   Future<void> _checkBusiness() async {
+    // Reuse the business loaded during onboarding or in-app navigation.
+    final existingBusiness = ref.read(businessNotifierProvider).business;
+    if (existingBusiness != null) {
+      _syncBusinessControllers(existingBusiness);
+      return;
+    }
+
     final notifier =
     ref.read(businessNotifierProvider.notifier);
 
@@ -151,7 +159,7 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
     }
 
     if (state.status == BusinessStatus.error &&
-        state.errorMessage == 'Business not found.') {
+        (state.errorMessage ?? '').toLowerCase().contains('business not found')) {
       context.go('/business-onboarding');
       return;
     }
@@ -297,6 +305,12 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
         String? googleMapsUrl,
         String? logoUrl,
         String? logoPublicId,
+        bool? dineInEnabled,
+        bool? takeawayEnabled,
+        bool? deliveryEnabled,
+        bool? roomServiceEnabled,
+        bool? selfServiceEnabled,
+        bool? pickupEnabled,
       }) {
     return BusinessRequest(
       businessName: business.businessName,
@@ -370,6 +384,12 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
       googleMapsUrl ??
           business.googleMapsUrl,
 
+      dineInEnabled: dineInEnabled ?? business.dineInEnabled,
+      takeawayEnabled: takeawayEnabled ?? business.takeawayEnabled,
+      deliveryEnabled: deliveryEnabled ?? business.deliveryEnabled,
+      roomServiceEnabled: roomServiceEnabled ?? business.roomServiceEnabled,
+      selfServiceEnabled: selfServiceEnabled ?? business.selfServiceEnabled,
+      pickupEnabled: pickupEnabled ?? business.pickupEnabled,
       callEnabled:
       callEnabled ??
           business.callEnabled,
@@ -1174,41 +1194,37 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
       dynamic business, {
         String? whatsapp,
         String? googleMapsUrl,
+        bool? dineInEnabled,
+        bool? takeawayEnabled,
+        bool? deliveryEnabled,
+        bool? roomServiceEnabled,
+        bool? selfServiceEnabled,
+        bool? pickupEnabled,
         bool? callEnabled,
         bool? whatsappEnabled,
         bool? mapsEnabled,
         bool? galleryEnabled,
       }) async {
-    final request =
-    _buildBusinessRequest(
+    final request = _buildBusinessRequest(
       business,
-      whatsapp:
-      whatsapp ?? business.whatsapp,
-      googleMapsUrl:
-      googleMapsUrl ??
-          business.googleMapsUrl,
-      callEnabled:
-      callEnabled ??
-          business.callEnabled,
-      whatsappEnabled:
-      whatsappEnabled ??
-          business.whatsappEnabled,
-      mapsEnabled:
-      mapsEnabled ??
-          business.mapsEnabled,
-      galleryEnabled:
-      galleryEnabled ??
-          business.galleryEnabled,
+      whatsapp: whatsapp ?? business.whatsapp,
+      googleMapsUrl: googleMapsUrl ?? business.googleMapsUrl,
+      dineInEnabled: dineInEnabled ?? business.dineInEnabled,
+      takeawayEnabled: takeawayEnabled ?? business.takeawayEnabled,
+      deliveryEnabled: deliveryEnabled ?? business.deliveryEnabled,
+      roomServiceEnabled: roomServiceEnabled ?? business.roomServiceEnabled,
+      selfServiceEnabled: selfServiceEnabled ?? business.selfServiceEnabled,
+      pickupEnabled: pickupEnabled ?? business.pickupEnabled,
+      callEnabled: callEnabled ?? business.callEnabled,
+      whatsappEnabled: whatsappEnabled ?? business.whatsappEnabled,
+      mapsEnabled: mapsEnabled ?? business.mapsEnabled,
+      galleryEnabled: galleryEnabled ?? business.galleryEnabled,
     );
 
     await ref
-        .read(
-      businessNotifierProvider
-          .notifier,
-    )
+        .read(businessNotifierProvider.notifier)
         .updateBusiness(request);
   }
-
   // ============================================================
   // VALIDATION
   // ============================================================
@@ -1330,6 +1346,13 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
                       context,
                       business,
                     ),
+
+                    const SizedBox(height: 18),
+                    if (business.whatsappEnabled == true &&
+                        ['FOOD', 'HOTEL', 'RETAIL'].contains(
+                          business.businessType.toString().toUpperCase().replaceAll('BUSINESSTYPE.', ''),
+                        ))
+                      _buildWhatsAppOrderingSettings(context, business),
 
                     const SizedBox(
                       height: 18,
@@ -2385,6 +2408,89 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
   // ============================================================
   // BUSINESS INFORMATION
   // ============================================================
+
+  Future<void> _setOrderMode(dynamic business, String mode, bool value) async {
+    if (_orderUpdating) return;
+    setState(() => _orderUpdating = true);
+    try {
+      await _updateBusinessContactFeature(
+        business,
+        dineInEnabled: mode == 'dineInEnabled' ? value : business.dineInEnabled,
+        takeawayEnabled: mode == 'takeawayEnabled' ? value : business.takeawayEnabled,
+        deliveryEnabled: mode == 'deliveryEnabled' ? value : business.deliveryEnabled,
+        roomServiceEnabled: mode == 'roomServiceEnabled' ? value : business.roomServiceEnabled,
+        selfServiceEnabled: mode == 'selfServiceEnabled' ? value : business.selfServiceEnabled,
+        pickupEnabled: mode == 'pickupEnabled' ? value : business.pickupEnabled,
+      );
+      if (mounted) _showMessage('Ordering preferences saved.');
+    } catch (_) {
+      if (mounted) _showMessage('Could not save ordering preferences. Please try again.');
+    } finally {
+      if (mounted) setState(() => _orderUpdating = false);
+    }
+  }
+
+  Widget _buildWhatsAppOrderingSettings(BuildContext context, dynamic business) {
+    final type = business.businessType.toString().toUpperCase().replaceAll('BUSINESSTYPE.', '');
+    final List<(String, String, IconData, bool)> options = type == 'FOOD'
+        ? [
+      ('Dine-in', 'Customers can order at their table', Icons.restaurant_rounded, business.dineInEnabled == true),
+      ('Takeaway', 'Order now and collect in person', Icons.shopping_bag_outlined, business.takeawayEnabled == true),
+      ('Delivery', 'Orders delivered to customers', Icons.delivery_dining_rounded, business.deliveryEnabled == true),
+    ]
+        : type == 'HOTEL'
+        ? [
+      ('Room service', 'Guests order directly to their room', Icons.bed_outlined, business.roomServiceEnabled == true),
+      ('Self-service', 'Guests collect or order at the counter', Icons.room_service_outlined, business.selfServiceEnabled == true),
+    ]
+        : [
+      ('Delivery', 'Deliver orders to customers', Icons.delivery_dining_rounded, business.deliveryEnabled == true),
+      ('Pickup', 'Customers collect their orders', Icons.storefront_outlined, business.pickupEnabled == true),
+    ];
+    final keys = type == 'FOOD'
+        ? ['dineInEnabled', 'takeawayEnabled', 'deliveryEnabled']
+        : type == 'HOTEL'
+        ? ['roomServiceEnabled', 'selfServiceEnabled']
+        : ['deliveryEnabled', 'pickupEnabled'];
+    return _buildModernCard(
+      context,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _buildSectionHeader(
+          context,
+          title: 'WhatsApp ordering',
+          subtitle: 'Choose how customers can place orders. Changes save automatically.',
+          icon: Icons.mark_chat_unread_rounded,
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            color: const Color(0xFF25D366).withValues(alpha: 0.08),
+            border: Border.all(color: const Color(0xFF25D366).withValues(alpha: 0.20)),
+          ),
+          child: const Row(children: [
+            Icon(Icons.bolt_rounded, color: Color(0xFF128C7E)),
+            SizedBox(width: 10),
+            Expanded(child: Text('Customers choose items and send the order to your WhatsApp.', style: TextStyle(fontWeight: FontWeight.w500))),
+          ]),
+        ),
+        const SizedBox(height: 8),
+        for (var i = 0; i < options.length; i++) ...[
+          _buildSettingRow(
+            context,
+            icon: options[i].$3,
+            title: options[i].$1,
+            subtitle: options[i].$2,
+            enabled: options[i].$4,
+            loading: _orderUpdating,
+            onChanged: (value) => _setOrderMode(business, keys[i], value),
+          ),
+          if (i != options.length - 1) _buildSettingDivider(),
+        ],
+      ]),
+    );
+  }
 
   Widget _buildBusinessInformation(
       BuildContext context,

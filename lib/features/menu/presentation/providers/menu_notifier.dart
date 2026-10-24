@@ -1,4 +1,4 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/providers/app_providers.dart';
 import '../../data/menu_repository.dart';
@@ -14,7 +14,7 @@ NotifierProvider<MenuNotifier, MenuState>(
 );
 
 class MenuNotifier extends Notifier<MenuState> {
-  late final MenuRepository _repository;
+  late MenuRepository _repository;
 
   @override
   MenuState build() {
@@ -36,7 +36,7 @@ class MenuNotifier extends Notifier<MenuState> {
         categoryId: item.categoryId,
         name: item.name,
         description: item.description,
-        price: item.price,
+        price: item.priceAvailable ? item.price : null,
         imageUrl: item.imageUrl,
         veg: item.veg,
         available: available,
@@ -435,7 +435,7 @@ class MenuNotifier extends Notifier<MenuState> {
           categoryId: null,
           name: item.name,
           description: item.description,
-          price: item.price,
+          price: item.priceAvailable ? item.price : null,
           imageUrl: item.imageUrl,
           veg: item.veg,
           available: item.available,

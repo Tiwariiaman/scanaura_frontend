@@ -13,7 +13,7 @@ NotifierProvider<
 
 class AdminSubscriptionNotifier
     extends Notifier<AdminSubscriptionState> {
-  late final AdminSubscriptionRepository _repository;
+  late AdminSubscriptionRepository _repository;
 
   @override
   AdminSubscriptionState build() {

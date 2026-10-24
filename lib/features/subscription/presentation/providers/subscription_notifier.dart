@@ -15,7 +15,7 @@ NotifierProvider<
 class SubscriptionNotifier
     extends Notifier<SubscriptionState> {
 
-  late final SubscriptionRepository _repository;
+  late SubscriptionRepository _repository;
 
   @override
   SubscriptionState build() {

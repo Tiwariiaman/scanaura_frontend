@@ -17,7 +17,7 @@ NotifierProvider<
 
 class AdminNotifier
     extends Notifier<AdminState> {
-  late final AdminRepository _repository;
+  late AdminRepository _repository;
 
   @override
   AdminState build() {

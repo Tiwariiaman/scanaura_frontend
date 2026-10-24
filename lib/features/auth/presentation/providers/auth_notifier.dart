@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jwt_decoder/jwt_decoder.dart';
 
 import '../../../../core/providers/app_providers.dart';
+import '../../../business/presentation/providers/business_notifier.dart';
+import '../../../qr/presentation/providers/qr_notifier.dart';
 import '../../../auth/data/models/login_request.dart';
 import '../../../auth/data/models/register_request.dart';
 import '../../data/models/user_role.dart';
@@ -16,17 +18,35 @@ class AuthNotifier extends Notifier<AuthState> {
 
 
   Future<void> initialize() async {
-    // This should only be called once during app startup.
-    state = const AuthState(
-      status: AuthStatus.loading,
-    );
+    // Restore a previously saved session at startup on every platform.
+    state = const AuthState(status: AuthStatus.loading);
 
+    final storage = ref.read(secureStorageProvider);
     try {
-      final storage = ref.read(secureStorageProvider);
+      final isSupportSession =
+          await storage.isBusinessSupportSessionActive();
+      var token = await storage.getAccessToken();
 
-      final token = await storage.getAccessToken();
+      // Support/impersonation tokens intentionally do not have a business
+      // refresh token. Do not replace them with the preserved admin session.
+      if (!isSupportSession) {
+        var tokenNeedsRefresh = token == null || token.trim().isEmpty;
+        if (!tokenNeedsRefresh) {
+          try {
+            tokenNeedsRefresh = JwtDecoder.isExpired(token!);
+          } catch (_) {
+            tokenNeedsRefresh = true;
+          }
+        }
 
-      if (token == null || token.isEmpty) {
+        if (tokenNeedsRefresh) {
+          token = await ref.read(apiClientProvider).refreshAccessToken();
+        }
+      }
+
+      if (token == null || token.trim().isEmpty) {
+        await storage.deleteAccessToken();
+        await storage.deleteRefreshToken();
         state = const AuthState(
           status: AuthStatus.unauthenticated,
           role: UserRole.unknown,
@@ -36,9 +56,14 @@ class AuthNotifier extends Notifier<AuthState> {
       }
 
       final role = _extractRole(token);
-
-      final isSupportSession =
-      await storage.isBusinessSupportSessionActive();
+      if (role == UserRole.unknown) {
+        state = const AuthState(
+          status: AuthStatus.unauthenticated,
+          role: UserRole.unknown,
+          isSupportSession: false,
+        );
+        return;
+      }
 
       state = AuthState(
         status: AuthStatus.authenticated,
@@ -48,7 +73,7 @@ class AuthNotifier extends Notifier<AuthState> {
 
       debugPrint(
         'AUTH INITIALIZED: role=$role, '
-            'supportSession=$isSupportSession',
+        'supportSession=$isSupportSession',
       );
     } catch (e) {
       state = const AuthState(
@@ -56,7 +81,6 @@ class AuthNotifier extends Notifier<AuthState> {
         role: UserRole.unknown,
         isSupportSession: false,
       );
-
       debugPrint('AUTH INITIALIZE FAILED: $e');
     }
   }
@@ -164,6 +188,10 @@ class AuthNotifier extends Notifier<AuthState> {
     await storage.deleteAccessToken();
     await storage.deleteRefreshToken();
     await storage.clearPreservedAdminSession();
+
+    // Do not let a different account inherit cached data from the previous owner.
+    ref.invalidate(businessNotifierProvider);
+    ref.invalidate(qrNotifierProvider);
 
     state = const AuthState(
       status: AuthStatus.unauthenticated,

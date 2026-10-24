@@ -14,6 +14,7 @@ class CatalogResponse {
     required this.displayOrder,
     required this.active,
     this.imagePublicId,
+    this.priceAvailable = true,
   });
 
   final String id;
@@ -23,6 +24,7 @@ class CatalogResponse {
   final String name;
   final String? description;
   final double price;
+  final bool priceAvailable;
   final String? imageUrl;
 
   final bool veg;
@@ -53,7 +55,9 @@ class CatalogResponse {
       json['description'] as String?,
 
       price:
-      (json['price'] as num).toDouble(),
+      (json['price'] as num?)?.toDouble() ?? 0,
+
+      priceAvailable: json['price'] != null,
 
       imageUrl:
       json['imageUrl'] as String?,

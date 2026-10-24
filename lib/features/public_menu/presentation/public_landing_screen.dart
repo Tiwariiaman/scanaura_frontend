@@ -51,11 +51,12 @@ class _PublicLandingScreenState
   // ===========================================================================
 
   Future<void> _sharePage() async {
-    final currentUrl =
-        'https://api.scanaura.in/api/public/share/${widget.qrCode}';
-
     final landing =
         ref.read(publicNotifierProvider).landing;
+
+    // Use server-rendered preview metadata for messaging apps, then redirect to Flutter.
+    final currentUrl =
+        'https://api.scanaura.in/api/public/share/${widget.qrCode}';
 
     final businessName =
     landing?.businessName.trim().isNotEmpty == true
@@ -646,13 +647,8 @@ class _LandingContent extends StatelessWidget {
                           _buildReviewCard(context),
                         ],
 
-                        if (hasLoyalty) ...[
-                          const SizedBox(height: 18),
-                          _buildExperienceCard(context),
-                        ],
-
-                        const SizedBox(height: 14),
-                        _buildScratchCardEntry(context),
+                        const SizedBox(height: 18),
+                        _buildExperienceCard(context),
 
                         if (hasSocials) ...[
                           const SizedBox(height: 24),
@@ -1322,57 +1318,7 @@ class _LandingContent extends StatelessWidget {
   // 5. ENJOY MORE WITH US
   // ===========================================================================
 
-  Widget _buildScratchCardEntry(BuildContext context) {
-    return _GlassCard(
-      theme: theme,
-      padding: const EdgeInsets.all(18),
-      child: Row(
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: theme.primary.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(15),
-            ),
-            child: Icon(Icons.card_giftcard_rounded, color: theme.primary, size: 26),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Scratch & Win', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-                const SizedBox(height: 3),
-                Text('Try your luck and discover a reward.',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: theme.onSurfaceVariant)),
-              ],
-            ),
-          ),
-          IconButton(
-            tooltip: 'Open Scratch Card',
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => CustomerScratchCardPage(
-                    businessId: landing.businessId,
-                    businessName: businessName,
-                  ),
-                ),
-              );
-            },
-            icon: const Icon(Icons.arrow_forward_rounded),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildExperienceCard(BuildContext context) {
-    if (!hasLoyalty) {
-      return const SizedBox.shrink();
-    }
-
     return _GlassCard(
       theme: theme,
       padding: const EdgeInsets.all(22),
@@ -1405,22 +1351,37 @@ class _LandingContent extends StatelessWidget {
 
           const SizedBox(height: 18),
 
+          if (hasLoyalty) ...[
+            _ExperienceAction(
+              icon: Icons.loyalty_rounded,
+              label: 'Loyalty',
+              color: theme.primary,
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => CustomerLoyaltyPage(
+                      businessId: landing.businessId,
+                      businessName: businessName,
+                      businessType: landing.businessType,
+                      brandColor: landing.brandColor,
+                    ),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 10),
+          ],
           _ExperienceAction(
-            icon: Icons.loyalty_rounded,
-            label: 'Loyalty',
+            icon: Icons.card_giftcard_rounded,
+            label: 'Scratch & Win',
             color: theme.primary,
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(
-                  builder: (_) =>
-                      CustomerLoyaltyPage(
-                        businessId: landing.businessId,
-                        businessName: businessName,
-                        businessType:
-                        landing.businessType,
-                        brandColor:
-                        landing.brandColor,
-                      ),
+                  builder: (_) => CustomerScratchCardPage(
+                    businessId: landing.businessId,
+                    businessName: businessName,
+                  ),
                 ),
               );
             },

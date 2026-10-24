@@ -486,7 +486,7 @@ class _BusinessOnboardingScreenState
                       autocorrect: false,
                       decoration: InputDecoration(
                         labelText: 'Your public business link',
-                        hintText: 'ramdhaba',
+                        hintText: 'example - ramdhaba',
                         prefixIcon: const Icon(Icons.link),
                         suffixIcon: _checkingSlug
                             ? const Padding(
@@ -507,7 +507,7 @@ class _BusinessOnboardingScreenState
                             : null,
                         helperText: _publicSlugLocked
                             ? 'Your existing public link is permanent.'
-                            : 'Your customers can visit yourname.scanaura.in',
+                            : 'Your customers can visit yourbusiness.scanaura.in',
                         errorText: _slugMessage != null &&
                             _slugAvailable != true
                             ? _slugMessage
@@ -539,6 +539,10 @@ class _BusinessOnboardingScreenState
                         return null;
                       },
                     ),
+                        const SizedBox(
+                          height: 20,
+                        ),
+
                         // ==================================================
                         // BUSINESS TYPE
                         // ==================================================

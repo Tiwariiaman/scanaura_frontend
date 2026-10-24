@@ -65,6 +65,12 @@ class _BusinessDetailsScreenState extends ConsumerState<BusinessDetailsScreen> {
 
   bool? _googleReviewEnabled;
   bool? _paymentEnabled;
+  bool _dineInEnabled = true;
+  bool _takeawayEnabled = true;
+  bool _deliveryEnabled = true;
+  bool _roomServiceEnabled = true;
+  bool _selfServiceEnabled = true;
+  bool _pickupEnabled = true;
 
   bool _isLoading = false;
   bool _isLoaded = false;
@@ -162,6 +168,12 @@ class _BusinessDetailsScreenState extends ConsumerState<BusinessDetailsScreen> {
     _googleReviewEnabled = business.googleReviewEnabled;
 
     _paymentEnabled = business.paymentEnabled;
+    _dineInEnabled = business.dineInEnabled;
+    _takeawayEnabled = business.takeawayEnabled;
+    _deliveryEnabled = business.deliveryEnabled;
+    _roomServiceEnabled = business.roomServiceEnabled;
+    _selfServiceEnabled = business.selfServiceEnabled;
+    _pickupEnabled = business.pickupEnabled;
   }
 
   // ============================================================
@@ -194,6 +206,12 @@ class _BusinessDetailsScreenState extends ConsumerState<BusinessDetailsScreen> {
         googleMapsUrl: _googleMapsController.text.trim(),
         googleReviewEnabled: _googleReviewEnabled,
         paymentEnabled: _paymentEnabled,
+        dineInEnabled: _dineInEnabled,
+        takeawayEnabled: _takeawayEnabled,
+        deliveryEnabled: _deliveryEnabled,
+        roomServiceEnabled: _roomServiceEnabled,
+        selfServiceEnabled: _selfServiceEnabled,
+        pickupEnabled: _pickupEnabled,
         isEditMode: widget.isEditMode,
       ),
     );
@@ -522,6 +540,35 @@ class _BusinessDetailsScreenState extends ConsumerState<BusinessDetailsScreen> {
                                 ),
                               ],
                             ),
+
+                            const SizedBox(height: 16),
+
+                            // ==================================================
+                            // WHATSAPP ORDERING SERVICES
+                            // ==================================================
+                            if ([BusinessType.food, BusinessType.hotel, BusinessType.retail].contains(widget.businessType))
+                              _section(
+                                context,
+                                title: 'WhatsApp Ordering Services',
+                                icon: Icons.shopping_bag_outlined,
+                                children: [
+                                  Text('Choose which fulfilment options customers can select when ordering.', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+                                  if (widget.businessType == BusinessType.food) ...[
+                                    SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Dine-in'), value: _dineInEnabled, onChanged: (v) => setState(() => _dineInEnabled = v)),
+                                    SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Takeaway'), value: _takeawayEnabled, onChanged: (v) => setState(() => _takeawayEnabled = v)),
+                                    SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Delivery'), value: _deliveryEnabled, onChanged: (v) => setState(() => _deliveryEnabled = v)),
+                                  ],
+                                  if (widget.businessType == BusinessType.hotel) ...[
+                                    SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Room service'), value: _roomServiceEnabled, onChanged: (v) => setState(() => _roomServiceEnabled = v)),
+                                    SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Self-service'), value: _selfServiceEnabled, onChanged: (v) => setState(() => _selfServiceEnabled = v)),
+                                    const Text('Items in the Rooms category always go directly to WhatsApp without asking for a service type.'),
+                                  ],
+                                  if (widget.businessType == BusinessType.retail) ...[
+                                    SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Delivery'), value: _deliveryEnabled, onChanged: (v) => setState(() => _deliveryEnabled = v)),
+                                    SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Pickup'), value: _pickupEnabled, onChanged: (v) => setState(() => _pickupEnabled = v)),
+                                  ],
+                                ],
+                              ),
 
                             const SizedBox(height: 24),
 

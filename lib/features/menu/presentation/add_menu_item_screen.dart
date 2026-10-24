@@ -66,7 +66,7 @@ class _AddMenuItemScreenState
     );
 
     _priceController = TextEditingController(
-      text: item?.price.toString() ?? '',
+      text: item?.priceAvailable == true ? item!.price.toString() : '',
     );
 
     _displayOrderController = TextEditingController(
@@ -1230,7 +1230,8 @@ class _AddMenuItemScreenState
       TextInputAction.next,
       decoration:
       const InputDecoration(
-        labelText: 'Price',
+        labelText: 'Price (optional)',
+        hintText: 'Leave blank if unknown',
         prefixText: '₹ ',
         prefixIcon:
         Icon(
@@ -1244,9 +1245,12 @@ class _AddMenuItemScreenState
           value?.trim() ?? '',
         );
 
-        if (price == null ||
-            price <= 0) {
-          return 'Enter a valid price';
+        if ((value ?? '').trim().isEmpty) {
+          return null;
+        }
+
+        if (price == null || price <= 0) {
+          return 'Enter a valid price or leave it blank';
         }
 
         return null;
@@ -1437,8 +1441,8 @@ class _AddMenuItemScreenState
       _priceController.text.trim(),
     );
 
-    if (price == null ||
-        price <= 0) {
+    if (_priceController.text.trim().isNotEmpty &&
+        (price == null || price <= 0)) {
       return;
     }
 
@@ -1471,7 +1475,7 @@ class _AddMenuItemScreenState
       _descriptionController
           .text
           .trim(),
-      price: price,
+      price: _priceController.text.trim().isEmpty ? null : price,
       imageUrl: imageUrl,
       veg: showVegOption
           ? _veg

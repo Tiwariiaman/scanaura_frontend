@@ -385,6 +385,7 @@ class AppRouter {
 
             return PublicMenuScreen(
               qrCode: qrCode,
+              sharedItemId: state.uri.queryParameters['itemId'],
             );
           },
         ),

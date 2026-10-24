@@ -13,15 +13,18 @@ import '../data/customer_selection_controller.dart';
 import '../data/models/customer_selection_item.dart';
 import '../data/models/menu_category_response.dart';
 import '../data/models/menu_item_response.dart';
+import '../data/models/menu_response.dart';
 import 'theme/public_theme_resolver.dart';
 
 class PublicMenuScreen extends ConsumerStatefulWidget {
   const PublicMenuScreen({
     super.key,
     required this.qrCode,
+    this.sharedItemId,
   });
 
   final String qrCode;
+  final String? sharedItemId;
 
   @override
   ConsumerState<PublicMenuScreen> createState() =>
@@ -43,6 +46,12 @@ class _PublicMenuScreenState extends ConsumerState<PublicMenuScreen> {
   bool _showNonVegOnly = false;
   bool _showBestSellerOnly = false;
   bool _showRecommendedOnly = false;
+  String? _selectedOrderService;
+  final TextEditingController _orderLocationController = TextEditingController();
+  final TextEditingController _orderNoteController = TextEditingController();
+  String? _orderLocationLabel;
+  String? _orderLocationValue;
+  String? _orderNoteValue;
 
   final CustomerSelectionController _selection =
   CustomerSelectionController();
@@ -57,7 +66,10 @@ class _PublicMenuScreenState extends ConsumerState<PublicMenuScreen> {
       notifier.setQrCode(widget.qrCode);
 
       await notifier.loadLanding(widget.qrCode);
-      await notifier.loadMenu();
+      final menu = await notifier.loadMenu();
+      if (mounted && widget.sharedItemId?.trim().isNotEmpty == true) {
+        _openSharedItemFromLink(menu);
+      }
     });
   }
 
@@ -65,7 +77,81 @@ class _PublicMenuScreenState extends ConsumerState<PublicMenuScreen> {
   void dispose() {
     _searchController.dispose();
     _searchFocusNode.dispose();
+    _orderLocationController.dispose();
+    _orderNoteController.dispose();
     super.dispose();
+  }
+
+  void _openSharedItemFromLink(MenuResponse? menu) {
+    final targetId = widget.sharedItemId?.trim();
+    if (menu == null || targetId == null || targetId.isEmpty) return;
+
+    for (var categoryIndex = 0; categoryIndex < menu.menu.length; categoryIndex++) {
+      final category = menu.menu[categoryIndex];
+      for (var itemIndex = 0; itemIndex < category.items.length; itemIndex++) {
+        final item = category.items[itemIndex];
+        if (item.id == targetId) {
+          final entry = _PublicMenuItem(
+            item: item,
+            categoryName: category.categoryName,
+            selectionId: '$categoryIndex:$itemIndex',
+          );
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _openItemDetails(entry);
+          });
+          return;
+        }
+      }
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('This item is no longer available. Showing the full menu instead.')),
+        );
+      }
+    });
+  }
+
+  Future<void> _shareItemOnWhatsApp(_PublicMenuItem entry) async {
+    final item = entry.item;
+    final itemId = item.id?.trim();
+    if (itemId == null || itemId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('This item link is not available yet. Refresh the menu and try again.')),
+      );
+      return;
+    }
+
+    // The backend supplies item-specific Open Graph tags, then redirects to Flutter.
+    final itemUrl = Uri.https(
+      'api.scanaura.in',
+      '/api/public/share/${widget.qrCode}',
+      {'itemId': itemId},
+    ).toString();
+    final businessName = ref.read(publicNotifierProvider).landing?.businessName.trim();
+    final priceText = item.priceAvailable
+        ? 'Price: ₹${item.price.toStringAsFixed(2)}'
+        : 'Price: Please contact the business';
+    final message = 'Check out ${item.name}'
+        '${businessName == null || businessName.isEmpty ? '' : ' at $businessName'}!\n'
+        '$priceText\n$itemUrl\nShared via ScanAura.';
+    final uri = Uri.parse('https://wa.me/?text=${Uri.encodeComponent(message)}');
+
+    try {
+      final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!launched && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Unable to open WhatsApp. Please try again.')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Unable to open WhatsApp. Please try again.')),
+        );
+      }
+    }
   }
 
   // ===========================================================================
@@ -249,7 +335,6 @@ class _PublicMenuScreenState extends ConsumerState<PublicMenuScreen> {
     if (!_whatsappEnabled) {
       return;
     }
-
     setState(() {
       _selection.toggleItem(
         selectionId: entry.selectionId,
@@ -1235,7 +1320,7 @@ class _PublicMenuScreenState extends ConsumerState<PublicMenuScreen> {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Text(
-              '₹${item.price.toStringAsFixed(2)}',
+              item.priceAvailable ? '₹${item.price.toStringAsFixed(2)}' : 'NA',
               style: TextStyle(
                 color: theme.colorScheme.primary,
                 fontSize: 15.5,
@@ -1298,6 +1383,7 @@ class _PublicMenuScreenState extends ConsumerState<PublicMenuScreen> {
             _toggleSelection(entry);
             Navigator.of(sheetContext).pop();
           },
+          onShare: () => _shareItemOnWhatsApp(entry),
         );
       },
     );
@@ -1554,7 +1640,7 @@ class _PublicMenuScreenState extends ConsumerState<PublicMenuScreen> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '₹${total.toStringAsFixed(2)}',
+                      _selection.hasUnknownPrice ? 'Total: NA' : '₹${total.toStringAsFixed(2)}',
                       style: TextStyle(
                         color: theme.colorScheme.primary,
                         fontSize: 12,
@@ -1796,7 +1882,7 @@ class _PublicMenuScreenState extends ConsumerState<PublicMenuScreen> {
                               ),
                             ),
                             Text(
-                              '₹${_selection.estimatedTotal.toStringAsFixed(2)}',
+                              _selection.hasUnknownPrice ? 'NA' : '₹${_selection.estimatedTotal.toStringAsFixed(2)}',
                               style: theme
                                   .textTheme
                                   .titleMedium
@@ -1917,7 +2003,7 @@ class _PublicMenuScreenState extends ConsumerState<PublicMenuScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '₹${item.unitPrice.toStringAsFixed(2)} each',
+                  item.hasPrice ? '₹${item.unitPrice.toStringAsFixed(2)} each' : 'Price: NA',
                   style: TextStyle(
                     color: theme
                         .colorScheme
@@ -2038,25 +2124,197 @@ class _PublicMenuScreenState extends ConsumerState<PublicMenuScreen> {
       buffer.writeln('Hi, I would like to know more about:');
     }
 
+    if (_selectedOrderService != null) {
+      buffer.writeln('Service: $_selectedOrderService');
+    }
     buffer.writeln();
 
     for (final item in _selection.selectedItems) {
       buffer.writeln(
         '${item.quantity} × ${item.itemName} - '
-            '₹${item.estimatedTotal.toStringAsFixed(2)}',
+            '${item.hasPrice ? '₹${item.estimatedTotal.toStringAsFixed(2)}' : 'Price: NA'}',
       );
     }
 
     buffer.writeln();
     buffer.writeln(
       'Estimated Total: '
-          '₹${_selection.estimatedTotal.toStringAsFixed(2)}',
+          '${_selection.hasUnknownPrice ? 'NA (some item prices are not set)' : '₹${_selection.estimatedTotal.toStringAsFixed(2)}'}',
     );
+
+    if (_orderLocationValue?.trim().isNotEmpty == true && _orderLocationLabel != null) {
+      buffer.writeln();
+      buffer.writeln('$_orderLocationLabel: ${_orderLocationValue!.trim()}');
+    }
+    if (_orderNoteValue?.trim().isNotEmpty == true) {
+      buffer.writeln();
+      buffer.writeln('Note: ${_orderNoteValue!.trim()}');
+    }
 
     buffer.writeln();
     buffer.write('Sent via ScanAura');
 
     return buffer.toString();
+  }
+
+  bool get _selectionIsRoomsCategory {
+    if (_businessType != 'HOTEL' || _selection.isEmpty) return false;
+    for (final selected in _selection.selectedItems) {
+      final parts = selected.selectionId.split(':');
+      if (parts.isEmpty) return false;
+      final index = int.tryParse(parts.first);
+      if (index == null || index < 0 || index >= _categories.length) return false;
+      if (!(_categories[index].categoryName ?? '').trim().toLowerCase().contains('room')) return false;
+    }
+    return true;
+  }
+
+  Future<String?> _chooseOrderService() async {
+    final landing = ref.read(publicNotifierProvider).landing;
+    if (landing == null) return null;
+    if (_selectionIsRoomsCategory) return null; // Rooms always go straight to WhatsApp.
+    if (!['FOOD', 'HOTEL', 'RETAIL'].contains(_businessType)) return '';
+
+    final options = <(String, String, IconData)>[];
+    if (_businessType == 'FOOD') {
+      if (landing.dineInEnabled) options.add(('Dine-in', 'Enjoy your order at your table', Icons.table_restaurant_rounded));
+      if (landing.takeawayEnabled) options.add(('Takeaway', 'Pick up when it is ready', Icons.shopping_bag_outlined));
+      if (landing.deliveryEnabled) options.add(('Delivery', 'Get it delivered to you', Icons.delivery_dining_rounded));
+    } else if (_businessType == 'HOTEL') {
+      if (landing.roomServiceEnabled) options.add(('Room service', 'Delivered to your room', Icons.bed_outlined));
+      if (landing.selfServiceEnabled) options.add(('Self-service', 'Collect or order at the counter', Icons.room_service_outlined));
+    } else if (_businessType == 'RETAIL') {
+      if (landing.deliveryEnabled) options.add(('Delivery', 'Have your order delivered', Icons.local_shipping_outlined));
+      if (landing.pickupEnabled) options.add(('Pickup', 'Collect your order in person', Icons.storefront_outlined));
+    }
+    if (options.isEmpty) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Online ordering is not available right now. Please contact the business directly.')));
+      return null;
+    }
+    return showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      useSafeArea: true,
+      builder: (sheetContext) => ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+            decoration: BoxDecoration(
+              color: Theme.of(sheetContext).colorScheme.surface.withValues(alpha: 0.95),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.55)),
+            ),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.grey.withValues(alpha: 0.35), borderRadius: BorderRadius.circular(8)))),
+              const SizedBox(height: 18),
+              Text('How would you like your order?', style: Theme.of(sheetContext).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 5),
+              Text('Choose an option to continue to WhatsApp.', style: Theme.of(sheetContext).textTheme.bodyMedium),
+              const SizedBox(height: 18),
+              for (final option in options)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Material(
+                    color: Theme.of(sheetContext).colorScheme.surfaceContainerHighest.withValues(alpha: 0.42),
+                    borderRadius: BorderRadius.circular(18),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(18),
+                      onTap: () => Navigator.of(sheetContext).pop(option.$1),
+                      child: Padding(
+                        padding: const EdgeInsets.all(15),
+                        child: Row(children: [
+                          Container(width: 46, height: 46, decoration: BoxDecoration(color: const Color(0xFF25D366).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(15)), child: Icon(option.$3, color: const Color(0xFF128C7E))),
+                          const SizedBox(width: 13),
+                          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(option.$1, style: Theme.of(sheetContext).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)), const SizedBox(height: 3), Text(option.$2, style: Theme.of(sheetContext).textTheme.bodySmall)])),
+                          const Icon(Icons.arrow_forward_ios_rounded, size: 16),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<bool> _collectOptionalOrderDetails(String? service) async {
+    final isDineIn = service?.toLowerCase() == 'dine-in';
+    final isRoomService = service?.toLowerCase() == 'room service';
+    if (!isDineIn && !isRoomService) {
+      _orderLocationValue = null;
+      _orderLocationLabel = null;
+      _orderNoteValue = null;
+      return true;
+    }
+
+    _orderLocationController.clear();
+    _orderNoteController.clear();
+    final label = isDineIn ? 'Table number (optional)' : 'Room number (optional)';
+    final hint = isDineIn ? 'e.g. Table 4' : 'e.g. Room 203';
+    final result = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      useSafeArea: true,
+      builder: (sheetContext) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(sheetContext).viewInsets.bottom),
+        child: ClipRRect(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(22, 12, 22, 24),
+              decoration: BoxDecoration(
+                color: Theme.of(sheetContext).colorScheme.surface.withValues(alpha: 0.94),
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.55)),
+              ),
+              child: SingleChildScrollView(
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.grey.withValues(alpha: 0.35), borderRadius: BorderRadius.circular(8)))),
+                  const SizedBox(height: 20),
+                  Row(children: [
+                    Container(width: 46, height: 46, decoration: BoxDecoration(color: const Color(0xFF25D366).withValues(alpha: 0.13), borderRadius: BorderRadius.circular(15)), child: const Icon(Icons.chat_rounded, color: Color(0xFF128C7E))),
+                    const SizedBox(width: 12),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(isDineIn ? 'Dine-in details' : 'Room service details', style: Theme.of(sheetContext).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 3),
+                      Text('Optional — add details to help the team serve you.', style: Theme.of(sheetContext).textTheme.bodySmall),
+                    ])),
+                  ]),
+                  const SizedBox(height: 22),
+                  Text(label, style: Theme.of(sheetContext).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 8),
+                  TextField(controller: _orderLocationController, textCapitalization: TextCapitalization.words, decoration: InputDecoration(hintText: hint, prefixIcon: Icon(isDineIn ? Icons.table_restaurant_rounded : Icons.meeting_room_outlined), filled: true, fillColor: Theme.of(sheetContext).colorScheme.surfaceContainerHighest.withValues(alpha: 0.45), border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none))),
+                  const SizedBox(height: 16),
+                  Text('Message for the business (optional)', style: Theme.of(sheetContext).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 8),
+                  TextField(controller: _orderNoteController, minLines: 2, maxLines: 4, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(hintText: 'e.g. Less spicy, extra napkins…', prefixIcon: const Icon(Icons.edit_note_rounded), alignLabelWithHint: true, filled: true, fillColor: Theme.of(sheetContext).colorScheme.surfaceContainerHighest.withValues(alpha: 0.45), border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none))),
+                  const SizedBox(height: 20),
+                  SizedBox(width: double.infinity, child: FilledButton.icon(
+                    onPressed: () => Navigator.of(sheetContext).pop(true),
+                    icon: const Icon(Icons.send_rounded),
+                    label: const Text('Continue to WhatsApp'),
+                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFF128C7E), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 16), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+                  )),
+                  const SizedBox(height: 8),
+                  Center(child: TextButton(onPressed: () => Navigator.of(sheetContext).pop(false), child: const Text('Go back'))),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (result != true) return false;
+    _orderLocationLabel = isDineIn ? 'Table number' : 'Room number';
+    _orderLocationValue = _orderLocationController.text.trim();
+    _orderNoteValue = _orderNoteController.text.trim();
+    return true;
   }
 
   Future<void> _sendSelectionToWhatsApp() async {
@@ -2075,6 +2333,14 @@ class _PublicMenuScreenState extends ConsumerState<PublicMenuScreen> {
       return;
     }
 
+    final service = await _chooseOrderService();
+    if (service == null) {
+      // null also means the hotel Rooms category exception (direct WhatsApp).
+      if (!_selectionIsRoomsCategory && ['FOOD', 'HOTEL', 'RETAIL'].contains(_businessType)) return;
+    }
+    _selectedOrderService = (service?.isNotEmpty == true) ? service : null;
+    final detailsAccepted = await _collectOptionalOrderDetails(_selectedOrderService);
+    if (!detailsAccepted) return;
     final message = _buildWhatsAppMessage();
 
     final uri = Uri.parse(
@@ -2100,6 +2366,12 @@ class _PublicMenuScreenState extends ConsumerState<PublicMenuScreen> {
 
       if (launched && mounted) {
         _clearSelection();
+        setState(() {
+          _selectedOrderService = null;
+          _orderLocationValue = null;
+          _orderLocationLabel = null;
+          _orderNoteValue = null;
+        });
       }
     } catch (_) {
       if (!mounted) {
@@ -2478,6 +2750,7 @@ class _ItemDetailsSheet extends StatelessWidget {
     required this.isSelected,
     required this.onImageTap,
     required this.onAdd,
+    required this.onShare,
   });
 
   final _PublicMenuItem entry;
@@ -2486,6 +2759,7 @@ class _ItemDetailsSheet extends StatelessWidget {
   final bool isSelected;
   final VoidCallback onImageTap;
   final VoidCallback onAdd;
+  final VoidCallback onShare;
 
   @override
   Widget build(BuildContext context) {
@@ -2754,7 +3028,7 @@ class _ItemDetailsSheet extends StatelessWidget {
 
                   // Price
                   Text(
-                    '₹${item.price.toStringAsFixed(2)}',
+                    item.priceAvailable ? '₹${item.price.toStringAsFixed(2)}' : 'NA',
                     style: theme
                         .textTheme
                         .headlineSmall
@@ -2844,6 +3118,27 @@ class _ItemDetailsSheet extends StatelessWidget {
                             : 'Add',
                         style: const TextStyle(
                           fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 46,
+                    child: OutlinedButton.icon(
+                      onPressed: onShare,
+                      icon: const Icon(Icons.share_rounded),
+                      label: const Text(
+                        'Share this item on WhatsApp',
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFF168C4B),
+                        side: const BorderSide(color: Color(0xFF168C4B)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
                         ),
                       ),
                     ),

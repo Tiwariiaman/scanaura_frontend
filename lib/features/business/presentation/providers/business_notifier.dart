@@ -12,7 +12,7 @@ NotifierProvider<BusinessNotifier, BusinessState>(
 );
 
 class BusinessNotifier extends Notifier<BusinessState> {
-  late final BusinessRepository _repository;
+  late BusinessRepository _repository;
 
   @override
   BusinessState build() {
