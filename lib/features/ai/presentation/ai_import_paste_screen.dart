@@ -388,6 +388,15 @@ RULES:
                       '1. Copy the prompt. 2. Upload the menu image/PDF to ChatGPT or Gemini and paste the prompt. 3. Copy its JSON response and paste it below.',
                       style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
                     ),
+                    const SizedBox(height: 10),
+                    Text(
+                      'Text imports are unlimited and do not use your AI image/PDF import allowance.',
+                      style: TextStyle(
+                        color: theme.colorScheme.primary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
                       onPressed: _copyPrompt,

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:scanaura_frontend/features/subscription/presentation/subscription_request_screen.dart';
 
 import '../data/models/subscription_history_response.dart';
+import '../data/models/subscription_plan_pricing.dart';
 import 'providers/subscription_notifier.dart';
 import 'providers/subscription_state.dart';
 
@@ -24,10 +25,6 @@ class _SubscriptionScreenState
   static const Color _border = Color(0xFFE2E8F0);
   static const Color _textPrimary = Color(0xFF0F172A);
   static const Color _textSecondary = Color(0xFF64748B);
-
-  static const String _launchOriginalMonthly = '₹149';
-  static const String _launchOriginalHalfYearly = '₹749';
-  static const String _launchOriginalYearly = '₹1,499';
 
   @override
   void initState() {
@@ -259,8 +256,7 @@ class _SubscriptionScreenState
       BuildContext context,
       dynamic subscription,
       ) {
-    final status = subscription.status
-        .toString()
+    final status = _safeText(subscription.status, fallback: 'UNKNOWN')
         .split('.')
         .last
         .toUpperCase();
@@ -311,7 +307,7 @@ class _SubscriptionScreenState
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    subscription.planName,
+                    _safeText(subscription.planName, fallback: 'Plan unavailable'),
                     maxLines: 2,
                     overflow:
                     TextOverflow.ellipsis,
@@ -349,7 +345,7 @@ class _SubscriptionScreenState
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        subscription.planName,
+                        _safeText(subscription.planName, fallback: 'Plan unavailable'),
                         maxLines: 2,
                         overflow:
                         TextOverflow.ellipsis,
@@ -418,7 +414,7 @@ class _SubscriptionScreenState
             _detailRow(
               context,
               'Days remaining',
-              '${subscription.trialDaysLeft}',
+              _safeText(subscription.trialDaysLeft, fallback: '0'),
               isLast: true,
             ),
         ],
@@ -434,11 +430,14 @@ class _SubscriptionScreenState
       BuildContext context,
       dynamic subscription,
       ) {
-    final limit = subscription.aiImportLimit;
-    final used = subscription.aiImportUsed;
+    // API values may be null for older subscriptions or incomplete responses.
+    // Normalize them before doing arithmetic so the web build never throws
+    // from a null assertion or a null comparison.
+    final int limit = _safeInt(subscription.aiImportLimit);
+    final int used = _safeInt(subscription.aiImportUsed);
 
-    final progress = limit > 0
-        ? (used / limit).clamp(0.0, 1.0)
+    final double progress = limit > 0
+        ? (used / limit).clamp(0.0, 1.0).toDouble()
         : 0.0;
 
     return _sectionCard(
@@ -498,7 +497,7 @@ class _SubscriptionScreenState
           Row(
             children: [
               Text(
-                '$used / $limit',
+                '$used / ${limit < 0 ? 'Unlimited' : limit}',
                 style: Theme.of(context)
                     .textTheme
                     .headlineSmall
@@ -529,9 +528,11 @@ class _SubscriptionScreenState
             ),
           ),
           const SizedBox(height: 10),
-          const Text(
-            'Your plan includes 3 AI Menu Imports.',
-            style: TextStyle(
+          Text(
+            limit < 0
+                ? 'Your plan includes unlimited AI Menu Imports.'
+                : 'Your plan includes $limit AI Menu Import${limit == 1 ? '' : 's'}.',
+            style: const TextStyle(
               color: _textSecondary,
               fontSize: 13,
               fontWeight: FontWeight.w600,
@@ -546,129 +547,55 @@ class _SubscriptionScreenState
   // LAUNCH OFFER
   // ============================================================
 
-  Widget _buildLaunchSection(
-      BuildContext context,
-      ) {
+  Widget _buildLaunchSection(BuildContext context) {
     return Column(
-      crossAxisAlignment:
-      CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          crossAxisAlignment:
-          CrossAxisAlignment.end,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment:
-                CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'ScanAura Launch Offer',
-                    style: Theme.of(context)
-                        .textTheme
-                        .headlineSmall
-                        ?.copyWith(
-                      fontWeight:
-                      FontWeight.w900,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'Full access. No feature restrictions.',
-                    style: TextStyle(
-                      color: _textSecondary,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+        Text(
+          'Choose your ScanAura plan',
+          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'Both plans include essential business tools. Plus is designed for the full ordering system when it launches.',
+          style: TextStyle(
+            color: _textSecondary,
+            fontSize: 14,
+            height: 1.45,
+          ),
         ),
         const SizedBox(height: 18),
         LayoutBuilder(
-          builder: (
+          builder: (context, constraints) {
+            final basic = _buildSubscriptionPlanCard(
               context,
-              constraints,
-              ) {
-            if (constraints.maxWidth < 700) {
+              plan: SubscriptionPlanPricing.basic,
+              isPlus: false,
+            );
+            final plus = _buildSubscriptionPlanCard(
+              context,
+              plan: SubscriptionPlanPricing.plus,
+              isPlus: true,
+            );
+
+            if (constraints.maxWidth < 720) {
               return Column(
                 children: [
-                  _buildPricingCard(
-                    context,
-                    title: 'Monthly',
-                    price: '₹99',
-                    originalPrice:
-                    _launchOriginalMonthly,
-                    subtitle: 'per month',
-                    badge: 'LAUNCH PRICE',
-                  ),
-                  const SizedBox(height: 14),
-                  _buildPricingCard(
-                    context,
-                    title: '6 Months',
-                    price: '₹499',
-                    originalPrice:
-                    _launchOriginalHalfYearly,
-                    subtitle: 'for 6 months',
-                    badge: 'BEST VALUE',
-                    highlighted: true,
-                  ),
-                  const SizedBox(height: 14),
-                  _buildPricingCard(
-                    context,
-                    title: 'Yearly',
-                    price: '₹999',
-                    originalPrice:
-                    _launchOriginalYearly,
-                    subtitle: 'per year',
-                    badge: 'SAVE MORE',
-                  ),
+                  basic,
+                  const SizedBox(height: 16),
+                  plus,
                 ],
               );
             }
 
             return Row(
-              crossAxisAlignment:
-              CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: _buildPricingCard(
-                    context,
-                    title: 'Monthly',
-                    price: '₹99',
-                    originalPrice:
-                    _launchOriginalMonthly,
-                    subtitle: 'per month',
-                    badge: 'LAUNCH PRICE',
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _buildPricingCard(
-                    context,
-                    title: '6 Months',
-                    price: '₹499',
-                    originalPrice:
-                    _launchOriginalHalfYearly,
-                    subtitle: 'for 6 months',
-                    badge: 'BEST VALUE',
-                    highlighted: true,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _buildPricingCard(
-                    context,
-                    title: 'Yearly',
-                    price: '₹999',
-                    originalPrice:
-                    _launchOriginalYearly,
-                    subtitle: 'per year',
-                    badge: 'SAVE MORE',
-                  ),
-                ),
+                Expanded(child: basic),
+                const SizedBox(width: 16),
+                Expanded(child: plus),
               ],
             );
           },
@@ -677,245 +604,133 @@ class _SubscriptionScreenState
     );
   }
 
-  // ============================================================
-  // PRICING CARD
-  // ============================================================
-
-  Widget _buildPricingCard(
+  Widget _buildSubscriptionPlanCard(
       BuildContext context, {
-        required String title,
-        required String price,
-        required String originalPrice,
-        required String subtitle,
-        required String badge,
-        bool highlighted = false,
+        required SubscriptionPlanPricing plan,
+        required bool isPlus,
       }) {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius:
-        BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: highlighted
-              ? _primary
-              : _border,
-          width: highlighted ? 1.7 : 1,
+          color: isPlus ? _primary : _border,
+          width: isPlus ? 1.8 : 1,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(
-              highlighted ? 0.08 : 0.035,
-            ),
-            blurRadius:
-            highlighted ? 22 : 14,
+            color: Colors.black.withOpacity(isPlus ? 0.07 : 0.035),
+            blurRadius: isPlus ? 22 : 14,
             offset: const Offset(0, 7),
           ),
         ],
       ),
       child: Padding(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(20),
         child: Column(
-          crossAxisAlignment:
-          CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
                 Expanded(
                   child: Text(
-                    title,
+                    plan.name,
                     style: const TextStyle(
                       color: _textPrimary,
-                      fontSize: 18,
+                      fontSize: 25,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
                 ),
-                Container(
-                  padding:
-                  const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: highlighted
-                        ? _primary
-                        : _softGreen,
-                    borderRadius:
-                    BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    badge,
-                    style: TextStyle(
-                      color: highlighted
-                          ? Colors.white
-                          : _primary,
-                      fontSize: 9,
-                      fontWeight:
-                      FontWeight.w900,
-                      letterSpacing: 0.3,
+                if (isPlus)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
                     ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 18),
-            Row(
-              crossAxisAlignment:
-              CrossAxisAlignment.end,
-              children: [
-                Text(
-                  price,
-                  style: const TextStyle(
-                    color: _primary,
-                    fontSize: 32,
-                    fontWeight: FontWeight.w900,
-                    height: 1,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Padding(
-                  padding:
-                  const EdgeInsets.only(
-                    bottom: 3,
-                  ),
-                  child: Text(
-                    originalPrice,
-                    style: const TextStyle(
-                      color: _textSecondary,
-                      fontSize: 14,
-                      fontWeight:
-                      FontWeight.w600,
-                      decoration:
-                      TextDecoration
-                          .lineThrough,
+                    decoration: BoxDecoration(
+                      color: _softGreen,
+                      borderRadius: BorderRadius.circular(20),
                     ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 5),
-            Text(
-              subtitle,
-              style: const TextStyle(
-                color: _textSecondary,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 18),
-            Container(
-              width: double.infinity,
-              padding:
-              const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: _softGreen,
-                borderRadius:
-                BorderRadius.circular(12),
-              ),
-              child: const Row(
-                children: [
-                  Icon(
-                    Icons.check_circle_rounded,
-                    color: _primary,
-                    size: 18,
-                  ),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Full ScanAura access',
+                    child: const Text(
+                      'ADVANCED',
                       style: TextStyle(
-                        color: _textPrimary,
-                        fontSize: 13,
-                        fontWeight:
-                        FontWeight.w700,
+                        color: _primary,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.6,
                       ),
                     ),
                   ),
-                ],
+              ],
+            ),
+            const SizedBox(height: 7),
+            Text(
+              plan.description,
+              style: const TextStyle(
+                color: _textSecondary,
+                fontSize: 14,
+                height: 1.45,
+              ),
+            ),
+            const SizedBox(height: 18),
+            const Text(
+              'PRICING',
+              style: TextStyle(
+                color: _textSecondary,
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.8,
               ),
             ),
             const SizedBox(height: 8),
-            const Row(
-              children: [
-                Icon(
-                  Icons.auto_awesome_rounded,
-                  color: _primary,
-                  size: 17,
-                ),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    '3 AI Menu Imports',
-                    style: TextStyle(
-                      color: _textPrimary,
-                      fontSize: 13,
-                      fontWeight:
-                      FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
+            _buildPlanPriceRow('Monthly', plan.monthlyPrice),
+            _buildPlanPriceRow('Half-yearly · 6 months', plan.halfYearlyPrice),
+            _buildPlanPriceRow('Yearly · 12 months', plan.yearlyPrice),
+            const SizedBox(height: 10),
+            const Divider(),
+            const SizedBox(height: 6),
+            const Text(
+              'FEATURES',
+              style: TextStyle(
+                color: _textSecondary,
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.8,
+              ),
+            ),
+            const SizedBox(height: 8),
+            _buildPlanFeatureRow(
+              'Existing Basic features',
+              'Included',
+            ),
+            _buildPlanFeatureRow(
+              'AI image/PDF imports',
+              '${plan.aiImportLimit} per subscription',
+            ),
+            _buildPlanFeatureRow('Text imports', 'Unlimited'),
+            _buildPlanFeatureRow('WhatsApp ordering', 'Included'),
+            _buildPlanFeatureRow(
+              'Full ScanAura ordering system',
+              isPlus ? 'Included when launched; not active yet' : 'Not included',
+              positive: false,
             ),
             const SizedBox(height: 18),
             SizedBox(
               width: double.infinity,
               child: FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: highlighted
-                      ? _primary
-                      : _primaryDark,
-                  foregroundColor:
-                  Colors.white,
-                  padding:
-                  const EdgeInsets
-                      .symmetric(
-                    vertical: 13,
-                  ),
-                  shape:
-                  RoundedRectangleBorder(
-                    borderRadius:
-                    BorderRadius.circular(
-                      12,
-                    ),
+                  backgroundColor: isPlus ? _primary : _primaryDark,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                onPressed: () async {
-                  final result =
-                  await Navigator.of(
-                    context,
-                  ).push(
-                    MaterialPageRoute(
-                      builder: (_) =>
-                          SubscriptionRequestScreen(
-                            planName: 'BASIC',
-                          ),
-                    ),
-                  );
-
-                  if (!mounted) {
-                    return;
-                  }
-
-                  if (result == true) {
-                    final notifier =
-                    ref.read(
-                      subscriptionNotifierProvider
-                          .notifier,
-                    );
-
-                    await notifier
-                        .loadSubscription();
-
-                    await notifier
-                        .loadHistory();
-                  }
-                },
-                child: const Text(
-                  'Get Started',
-                  style: TextStyle(
-                    fontWeight:
-                    FontWeight.w800,
-                  ),
+                onPressed: () => _openPlanRequest(plan.name),
+                child: Text(
+                  'Choose ${plan.name}',
+                  style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
               ),
             ),
@@ -923,6 +738,91 @@ class _SubscriptionScreenState
         ),
       ),
     );
+  }
+
+  Widget _buildPlanPriceRow(String label, String price) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: const TextStyle(
+                color: _textSecondary,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          Text(
+            price,
+            style: const TextStyle(
+              color: _textPrimary,
+              fontSize: 17,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPlanFeatureRow(
+      String label,
+      String value, {
+        bool positive = true,
+      }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            positive ? Icons.check_circle_rounded : Icons.remove_circle_outline,
+            color: positive ? _primary : _textSecondary,
+            size: 17,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              label,
+              style: const TextStyle(
+                color: _textPrimary,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: TextStyle(
+                color: positive ? _primary : _textSecondary,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openPlanRequest(String planName) async {
+    final result = await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => SubscriptionRequestScreen(planName: planName),
+      ),
+    );
+
+    if (!mounted || result != true) return;
+
+    final notifier = ref.read(subscriptionNotifierProvider.notifier);
+    await notifier.loadSubscription();
+    await notifier.loadHistory();
   }
 
   // ============================================================
@@ -980,7 +880,7 @@ class _SubscriptionScreenState
       CrossAxisAlignment.start,
       children: [
         Text(
-          'Everything included',
+          'Included in both plans',
           style: Theme.of(context)
               .textTheme
               .headlineSmall
@@ -990,7 +890,7 @@ class _SubscriptionScreenState
         ),
         const SizedBox(height: 6),
         const Text(
-          'One plan. All the core tools your business needs.',
+          'Both plans include these core tools. The full ordering system is planned for Plus and is not active yet.',
           style: TextStyle(
             color: _textSecondary,
             fontSize: 14,
@@ -1248,7 +1148,7 @@ class _SubscriptionScreenState
                                   .start,
                               children: [
                                 Text(
-                                  item.planName,
+                                  _safeText(item.planName, fallback: 'Plan unavailable'),
                                   maxLines: 1,
                                   overflow:
                                   TextOverflow
@@ -1347,8 +1247,8 @@ class _SubscriptionScreenState
       BuildContext context,
       SubscriptionHistoryResponse request,
       ) {
-    final status =
-    request.status.toUpperCase();
+    final status = _safeText(request.status, fallback: 'UNKNOWN').toUpperCase();
+    final adminRemark = _safeText(request.adminRemark, fallback: '').trim();
 
     String title;
     IconData icon;
@@ -1416,12 +1316,12 @@ class _SubscriptionScreenState
           _detailRow(
             context,
             'Plan',
-            request.planName,
+            _safeText(request.planName, fallback: 'Plan unavailable'),
           ),
           _detailRow(
             context,
             'Billing cycle',
-            request.billingCycle,
+            _safeText(request.billingCycle, fallback: 'Not available'),
           ),
           _detailRow(
             context,
@@ -1434,9 +1334,7 @@ class _SubscriptionScreenState
             _formatDate(
               request.requestedAt,
             ),
-            isLast:
-            request.adminRemark == null ||
-                request.adminRemark!.isEmpty,
+            isLast: adminRemark.isEmpty,
           ),
           const SizedBox(height: 10),
           Text(
@@ -1446,8 +1344,7 @@ class _SubscriptionScreenState
               fontWeight: FontWeight.w700,
             ),
           ),
-          if (request.adminRemark != null &&
-              request.adminRemark!.isNotEmpty) ...[
+          if (adminRemark.isNotEmpty) ...[
             const SizedBox(height: 12),
             const Text(
               'Admin remark',
@@ -1458,7 +1355,7 @@ class _SubscriptionScreenState
             ),
             const SizedBox(height: 4),
             Text(
-              request.adminRemark!,
+              adminRemark,
               style: const TextStyle(
                 color: _textSecondary,
                 height: 1.4,
@@ -1758,11 +1655,33 @@ class _SubscriptionScreenState
   // DATE
   // ============================================================
 
-  String _formatDate(
-      DateTime date,
-      ) {
+  String _formatDate(dynamic value) {
+    DateTime? date;
+
+    if (value is DateTime) {
+      date = value;
+    } else if (value is String && value.trim().isNotEmpty) {
+      date = DateTime.tryParse(value.trim());
+    }
+
+    if (date == null) {
+      return 'Not available';
+    }
+
     return '${date.day.toString().padLeft(2, '0')}/'
         '${date.month.toString().padLeft(2, '0')}/'
         '${date.year}';
+  }
+
+  int _safeInt(dynamic value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    return int.tryParse(value?.toString() ?? '') ?? 0;
+  }
+
+  String _safeText(dynamic value, {String fallback = 'Not available'}) {
+    if (value == null) return fallback;
+    final text = value.toString().trim();
+    return text.isEmpty ? fallback : text;
   }
 }

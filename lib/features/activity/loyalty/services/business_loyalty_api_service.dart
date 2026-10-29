@@ -13,6 +13,37 @@ class BusinessLoyaltyApiService {
     required this.apiClient,
   });
 
+  /// Lists loyalty customers for the currently authenticated business.
+  /// Business scope is resolved by the backend from the access token.
+  Future<List<LoyaltyCustomerResponse>> getBusinessCustomers() async {
+    try {
+      final response = await apiClient.get('/api/activity/loyalty/customers');
+      final body = _decodeResponse(response.data);
+      if (body['success'] == false) {
+        throw LoyaltyApiException(
+          message: _extractMessage(body) ?? 'Unable to load loyalty customers.',
+        );
+      }
+      final data = body['data'];
+      if (data is! List) {
+        throw const LoyaltyApiException(message: 'Invalid customer list response.');
+      }
+      return data
+          .whereType<Map>()
+          .map((item) => LoyaltyCustomerResponse.fromJson(Map<String, dynamic>.from(item)))
+          .toList(growable: false);
+    } on LoyaltyApiException {
+      rethrow;
+    } on DioException catch (e) {
+      throw LoyaltyApiException(
+        message: _extractDioErrorMessage(e),
+        statusCode: e.response?.statusCode,
+      );
+    } catch (e) {
+      throw LoyaltyApiException(message: _cleanErrorMessage(e));
+    }
+  }
+
   // ============================================================
   // VERIFY CUSTOMER VISIT QR
   // ============================================================

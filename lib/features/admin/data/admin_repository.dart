@@ -7,6 +7,7 @@ import 'model/admin_dashboard_response.dart';
 import 'model/admin_qr_details_response.dart';
 import 'model/business_summary_response.dart';
 import 'model/qr_inventory_response.dart';
+import 'model/referral_partner_response.dart';
 
 
 class AdminRepository {
@@ -143,6 +144,79 @@ class AdminRepository {
         fallback:
         'Unable to search businesses.',
       );
+    }
+  }
+
+  Future<List<ReferralPartnerResponse>> getReferralPartners() async {
+    try {
+      final response = await apiClient.get<Map<String, dynamic>>(ApiConstants.adminReferralPartners);
+      final body = response.data;
+      final data = body?['data'];
+      if (data is! List) throw Exception(body?['message'] ?? 'Unable to load referral partners.');
+      return data.whereType<Map<String, dynamic>>().map(ReferralPartnerResponse.fromJson).toList();
+    } on DioException catch (e) {
+      throw _handleError(e, fallback: 'Unable to load referral partners.');
+    }
+  }
+
+  Future<ReferralPartnerResponse> createReferralPartner({required String name, required String phone}) async {
+    try {
+      final response = await apiClient.post<Map<String, dynamic>>(
+        ApiConstants.adminReferralPartners,
+        data: {'name': name.trim(), 'phone': phone.trim()},
+      );
+      final body = response.data;
+      final data = body?['data'];
+      if (data is! Map<String, dynamic>) throw Exception(body?['message'] ?? 'Unable to create referral partner.');
+      return ReferralPartnerResponse.fromJson(data);
+    } on DioException catch (e) {
+      throw _handleError(e, fallback: 'Unable to create referral partner.');
+    }
+  }
+
+  Future<void> setReferralPartnerActive(String partnerId, bool active) async {
+    try {
+      await apiClient.patch<Map<String, dynamic>>(
+        ApiConstants.adminReferralPartnerStatus(partnerId),
+        data: {'active': active},
+      );
+    } on DioException catch (e) {
+      throw _handleError(e, fallback: 'Unable to update referral partner.');
+    }
+  }
+
+  Future<List<BusinessSummaryResponse>> filterBusinesses({String? businessType, String? subscriptionStatus, String? partner, String? pin}) async {
+    try {
+      final response = await apiClient.get<Map<String, dynamic>>(
+        '${ApiConstants.adminBusinesses}/filter',
+        queryParameters: {
+          if (businessType?.trim().isNotEmpty == true) 'businessType': businessType!.trim(),
+          if (subscriptionStatus?.trim().isNotEmpty == true) 'subscriptionStatus': subscriptionStatus!.trim(),
+          if (partner?.trim().isNotEmpty == true) 'partner': partner!.trim(),
+          if (pin?.trim().isNotEmpty == true) 'pin': pin!.trim().toUpperCase(),
+        },
+      );
+      final body = response.data;
+      // Support the API envelope used by newer endpoints and direct-list
+      // responses used by older deployments. A shape mismatch must not be
+      // mistaken for an empty search result.
+      dynamic data;
+      if (body is List) {
+        data = body;
+      } else if (body is Map<String, dynamic>) {
+        data = body['data'] ?? body['content'] ?? body['businesses'];
+        if (data == null && body['success'] == true) data = <dynamic>[];
+        if (data == null) {
+          throw Exception(body['message'] ?? 'Unexpected business-filter response from server.');
+        }
+      }
+      if (data is! List) {
+        throw Exception('Unexpected business-filter response from server.');
+      }
+      return data.whereType<Map<String, dynamic>>()
+          .map(BusinessSummaryResponse.fromJson).toList();
+    } on DioException catch (e) {
+      throw _handleError(e, fallback: 'Unable to filter businesses.');
     }
   }
 

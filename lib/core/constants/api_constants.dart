@@ -115,6 +115,9 @@ class ApiConstants {
   static const String aiMenuImport =
       '$aiMenuBase/import';
 
+  static const String aiMenuTextImport =
+      '$aiMenuBase/import-text';
+
   // ============================================================
   // PUBLIC BUSINESS
   // ============================================================
@@ -175,6 +178,12 @@ class ApiConstants {
 
   static const String adminDashboard =
       '$adminBase/dashboard';
+
+  static const String adminReferralPartners =
+      '$adminBase/referral-partners';
+
+  static String adminReferralPartnerStatus(String partnerId) =>
+      '$adminReferralPartners/$partnerId/status';
 
   static const String adminBusinesses =
       '$adminBase/businesses';

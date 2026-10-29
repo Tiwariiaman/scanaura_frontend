@@ -145,6 +145,7 @@ class AuthNotifier extends Notifier<AuthState> {
     String? email,
     required String mobile,
     required String password,
+    required String adminPin,
   }) async {
     state = const AuthState(
       status: AuthStatus.loading,
@@ -162,6 +163,7 @@ class AuthNotifier extends Notifier<AuthState> {
               : email?.trim(),
           mobile: mobile.trim(),
           password: password,
+          adminPin: adminPin.trim().toUpperCase(),
         ),
       );
 

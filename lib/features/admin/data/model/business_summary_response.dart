@@ -19,6 +19,9 @@ class BusinessSummaryResponse {
     required this.active,
     required this.subscriptionStatus,
     required this.currentPlan,
+    this.businessType,
+    this.referralPartnerName,
+    this.referralPin,
     required this.todayScans,
     required this.yesterdayScans,
     required this.last7DaysScans,
@@ -34,6 +37,9 @@ class BusinessSummaryResponse {
   final bool active;
   final AdminSubscriptionStatus subscriptionStatus;
   final String? currentPlan;
+  final String? businessType;
+  final String? referralPartnerName;
+  final String? referralPin;
 
   final int todayScans;
   final int yesterdayScans;
@@ -64,6 +70,9 @@ class BusinessSummaryResponse {
       ),
       currentPlan:
       json['currentPlan'] as String?,
+      businessType: json['businessType'] as String?,
+      referralPartnerName: json['referralPartnerName'] as String?,
+      referralPin: json['referralPin'] as String?,
 
       todayScans:
       _parseInt(json['todayScans']),

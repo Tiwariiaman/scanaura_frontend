@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:scanaura_frontend/features/menu/data/models/catalog_response.dart';
 
 import '../../business/presentation/providers/business_notifier.dart';
@@ -372,7 +372,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                       '/menu/edit/${item.id}',
                     );
                   },
-                  onShare: () => _shareItemOnWhatsApp(context, item),
+                  onShare: () => _shareItem(context, item),
                   onDelete: () {
                     _confirmDelete(
                       context,
@@ -394,7 +394,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
     );
   }
 
-  Future<void> _shareItemOnWhatsApp(
+  Future<void> _shareItem(
     BuildContext context,
     CatalogResponse item,
   ) async {
@@ -415,35 +415,28 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
     }
 
     final itemUrl = Uri.https(
-      'scanaura.in',
-      '/q/${qr.qrCode}/menu',
+      'api.scanaura.in',
+      '/api/public/share/${qr.qrCode}',
       {'itemId': item.id},
     ).toString();
     final businessName = ref.read(businessNotifierProvider).business?.businessName;
     final priceText = item.priceAvailable
         ? 'Price: ₹${item.price.toStringAsFixed(2)}'
         : 'Price: Please contact the business';
+    final description = item.description?.trim();
     final message = 'Check out ${item.name}'
-        '${businessName == null || businessName.trim().isEmpty ? '' : ' at ${businessName.trim()}'}!\n'
+        '${businessName == null || businessName.trim().isEmpty ? '' : ' at ${businessName.trim()}'}!'
+        '${description == null || description.isEmpty ? '' : '\n$description'}\n'
         '$priceText\n$itemUrl\nShared via ScanAura.';
-    final whatsappUri = Uri.parse(
-      'https://wa.me/?text=${Uri.encodeComponent(message)}',
-    );
 
     try {
-      final launched = await launchUrl(
-        whatsappUri,
-        mode: LaunchMode.externalApplication,
+      await SharePlus.instance.share(
+        ShareParams(text: message, title: item.name),
       );
-      if (!launched && context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Unable to open WhatsApp. Please try again.')),
-        );
-      }
     } catch (_) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Unable to open WhatsApp. Please try again.')),
+          const SnackBar(content: Text('Unable to open the share menu. Please try again.')),
         );
       }
     }

@@ -15,12 +15,14 @@ class AiImportState {
     this.menuResponse,
     this.errorMessage,
     this.overwriteExistingMenu = false,
+    this.isTextImport = false,
   });
 
   final AiImportStatus status;
   final AiMenuResponse? menuResponse;
   final String? errorMessage;
   final bool overwriteExistingMenu;
+  final bool isTextImport;
 
   bool get isAnalyzing =>
       status == AiImportStatus.analyzing;
@@ -36,6 +38,7 @@ class AiImportState {
     AiMenuResponse? menuResponse,
     String? errorMessage,
     bool? overwriteExistingMenu,
+    bool? isTextImport,
     bool clearMenuResponse = false,
     bool clearError = false,
   }) {
@@ -50,6 +53,7 @@ class AiImportState {
       overwriteExistingMenu:
       overwriteExistingMenu ??
           this.overwriteExistingMenu,
+      isTextImport: isTextImport ?? this.isTextImport,
     );
   }
 }

@@ -320,6 +320,18 @@ class _CustomerLoyaltyPageState
           rewardAmount: claim.rewardAmount,
           pointsUsed: claim.pointsUsed,
           remainingPoints: claim.remainingPoints,
+          onRefreshPoints: () async {
+            final currentCustomer = _customer;
+            if (currentCustomer == null) return null;
+            final refreshed = await _apiService.getCustomer(
+              businessId: widget.businessId,
+              mobileNumber: currentCustomer.mobileNumber,
+            );
+            if (mounted) {
+              setState(() => _customer = refreshed);
+            }
+            return refreshed.pointsBalance;
+          },
         ),
       ),
     );

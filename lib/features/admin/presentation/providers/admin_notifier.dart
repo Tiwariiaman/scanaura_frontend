@@ -140,6 +140,18 @@ class AdminNotifier
     }
   }
 
+  Future<void> filterBusinesses({String? businessType, String? subscriptionStatus, String? partner, String? pin}) async {
+    state = state.copyWith(status: AdminStatus.loading, clearError: true);
+    try {
+      final businesses = await _repository.filterBusinesses(
+        businessType: businessType, subscriptionStatus: subscriptionStatus, partner: partner, pin: pin,
+      );
+      state = state.copyWith(status: AdminStatus.success, businesses: businesses, clearError: true);
+    } catch (e) {
+      state = state.copyWith(status: AdminStatus.error, errorMessage: _messageFromException(e));
+    }
+  }
+
   Future<void> loadBusinesses() async {
     try {
       final businesses =

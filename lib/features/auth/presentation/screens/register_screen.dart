@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../providers/auth_notifier.dart';
 import '../providers/auth_state.dart';
@@ -23,6 +24,7 @@ class _RegisterScreenState
   final _mobileController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
+  final _adminPinController = TextEditingController();
 
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
@@ -34,6 +36,7 @@ class _RegisterScreenState
     _mobileController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
+    _adminPinController.dispose();
 
     super.dispose();
   }
@@ -52,6 +55,7 @@ class _RegisterScreenState
       email: _emailController.text,
       mobile: _mobileController.text,
       password: _passwordController.text,
+      adminPin: _adminPinController.text,
     );
 
     if (!mounted) {
@@ -128,6 +132,36 @@ class _RegisterScreenState
     return null;
   }
 
+  String? _validateAdminPin(String? value) {
+    final pin = value?.trim().toUpperCase() ?? '';
+    if (pin.isEmpty) return 'Admin PIN is required';
+    if (!RegExp(r'^SA\d{4}$').hasMatch(pin)) {
+      return 'Enter a valid Admin PIN (e.g. SA4827)';
+    }
+    return null;
+  }
+
+  bool _isAdminPinError(String message) {
+    final normalized = message.toLowerCase();
+    return normalized.contains('admin pin') ||
+        normalized.contains('invalid pin') ||
+        normalized.contains('registration pin') ||
+        normalized.contains('active pin') ||
+        normalized.contains('pin is required') ||
+        normalized.contains('pin not found');
+  }
+
+  Future<void> _getAdminPin() async {
+    final uri = Uri.parse(
+      'https://wa.me/917056222557?text=${Uri.encodeComponent("Hi ScanAura Team, I want to register my account. Please provide me an Admin PIN.")}',
+    );
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication) && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unable to open WhatsApp. Please contact ScanAura support.')),
+      );
+    }
+  }
+
   String? _validatePassword(String? value) {
     final password = value ?? '';
 
@@ -168,12 +202,27 @@ class _RegisterScreenState
           (previous, next) {
         if (next.status == AuthStatus.error &&
             next.errorMessage != null) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(next.errorMessage!),
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
+          final message = next.errorMessage!;
+          final invalidPin = _isAdminPinError(message);
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Text(
+                  invalidPin
+                      ? 'An active Admin PIN issued by ScanAura is required. Get an Admin PIN using the button below.'
+                      : message,
+                ),
+                behavior: SnackBarBehavior.floating,
+                duration: const Duration(seconds: 6),
+                action: invalidPin
+                    ? SnackBarAction(
+                        label: 'Get Admin PIN',
+                        onPressed: _getAdminPin,
+                      )
+                    : null,
+              ),
+            );
         }
       },
     );
@@ -271,6 +320,41 @@ class _RegisterScreenState
                           Icons.phone_outlined,
                         ),
                         counterText: '',
+                      ),
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    TextFormField(
+                      controller: _adminPinController,
+                      textCapitalization: TextCapitalization.characters,
+                      textInputAction: TextInputAction.next,
+                      enabled: !isLoading,
+                      validator: _validateAdminPin,
+                      maxLength: 6,
+                      onChanged: (value) {
+                        final normalized = value.toUpperCase().replaceAll(' ', '');
+                        if (normalized != value) {
+                          _adminPinController.value = TextEditingValue(
+                            text: normalized,
+                            selection: TextSelection.collapsed(offset: normalized.length),
+                          );
+                        }
+                      },
+                      decoration: const InputDecoration(
+                        labelText: 'Admin PIN',
+                        hintText: 'Enter your Admin PIN',
+                        helperText: 'An active Admin PIN issued by ScanAura is required.',
+                        prefixIcon: Icon(Icons.key_rounded),
+                        counterText: '',
+                      ),
+                    ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: isLoading ? null : _getAdminPin,
+                        icon: const Icon(Icons.chat_outlined, color: Colors.blue),
+                        label: const Text('Get Admin PIN', style: TextStyle(color: Colors.blue)),
                       ),
                     ),
 

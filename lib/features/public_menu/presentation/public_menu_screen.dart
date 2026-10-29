@@ -4,10 +4,12 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:scanaura_frontend/features/public_menu/presentation/providers/public_notifier.dart';
 import 'package:scanaura_frontend/features/public_menu/presentation/providers/public_state.dart';
+import 'package:scanaura_frontend/core/utils/whatsapp_helper.dart';
 
 import '../data/customer_selection_controller.dart';
 import '../data/models/customer_selection_item.dart';
@@ -113,7 +115,7 @@ class _PublicMenuScreenState extends ConsumerState<PublicMenuScreen> {
     });
   }
 
-  Future<void> _shareItemOnWhatsApp(_PublicMenuItem entry) async {
+  Future<void> _shareItem(_PublicMenuItem entry) async {
     final item = entry.item;
     final itemId = item.id?.trim();
     if (itemId == null || itemId.isEmpty) {
@@ -123,7 +125,8 @@ class _PublicMenuScreenState extends ConsumerState<PublicMenuScreen> {
       return;
     }
 
-    // The backend supplies item-specific Open Graph tags, then redirects to Flutter.
+    // API renders Open Graph/Twitter metadata (item name, description and image)
+    // before redirecting the visitor to the Flutter public menu.
     final itemUrl = Uri.https(
       'api.scanaura.in',
       '/api/public/share/${widget.qrCode}',
@@ -133,24 +136,21 @@ class _PublicMenuScreenState extends ConsumerState<PublicMenuScreen> {
     final priceText = item.priceAvailable
         ? 'Price: ₹${item.price.toStringAsFixed(2)}'
         : 'Price: Please contact the business';
+    final description = item.description?.trim();
     final message = 'Check out ${item.name}'
-        '${businessName == null || businessName.isEmpty ? '' : ' at $businessName'}!\n'
+        '${businessName == null || businessName.isEmpty ? '' : ' at $businessName'}!'
+        '${description == null || description.isEmpty ? '' : '\n$description'}\n'
         '$priceText\n$itemUrl\nShared via ScanAura.';
-    final uri = Uri.parse('https://wa.me/?text=${Uri.encodeComponent(message)}');
 
     try {
-      final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!launched && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Unable to open WhatsApp. Please try again.')),
-        );
-      }
+      await SharePlus.instance.share(
+        ShareParams(text: message, title: item.name),
+      );
     } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Unable to open WhatsApp. Please try again.')),
-        );
-      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unable to open the share menu. Please try again.')),
+      );
     }
   }
 
@@ -1383,7 +1383,7 @@ class _PublicMenuScreenState extends ConsumerState<PublicMenuScreen> {
             _toggleSelection(entry);
             Navigator.of(sheetContext).pop();
           },
-          onShare: () => _shareItemOnWhatsApp(entry),
+          onShare: () => _shareItem(entry),
         );
       },
     );
@@ -2324,10 +2324,7 @@ class _PublicMenuScreenState extends ConsumerState<PublicMenuScreen> {
       return;
     }
 
-    final phone = whatsapp.replaceAll(
-      RegExp(r'[^0-9]'),
-      '',
-    );
+    final phone = normalizeWhatsAppRecipient(whatsapp);
 
     if (phone.isEmpty) {
       return;
@@ -3131,12 +3128,12 @@ class _ItemDetailsSheet extends StatelessWidget {
                       onPressed: onShare,
                       icon: const Icon(Icons.share_rounded),
                       label: const Text(
-                        'Share this item on WhatsApp',
+                        'Share this item',
                         style: TextStyle(fontWeight: FontWeight.w800),
                       ),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF168C4B),
-                        side: const BorderSide(color: Color(0xFF168C4B)),
+                        foregroundColor: theme.colorScheme.primary,
+                        side: BorderSide(color: theme.colorScheme.primary),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),

@@ -37,6 +37,12 @@ class AdminShell extends ConsumerWidget {
       selectedIcon: Icons.qr_code_2,
       route: '/admin/qr',
     ),
+    _AdminNavItem(
+      label: 'Partners',
+      icon: Icons.people_alt_outlined,
+      selectedIcon: Icons.people_alt,
+      route: '/admin/referral-partners',
+    ),
   ];
 
   int _selectedIndex(String location) {
@@ -56,6 +62,10 @@ class AdminShell extends ConsumerWidget {
       '/admin/qr',
     )) {
       return 3;
+    }
+
+    if (location.startsWith('/admin/referral-partners')) {
+      return 4;
     }
 
     return 0;

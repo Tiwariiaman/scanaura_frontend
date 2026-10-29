@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -13,6 +14,7 @@ class CustomerLoyaltyQrPage extends StatelessWidget {
     required this.rewardAmount,
     required this.pointsUsed,
     required this.remainingPoints,
+    this.onRefreshPoints,
     this.businessType = '',
     this.brandColor,
   });
@@ -23,6 +25,7 @@ class CustomerLoyaltyQrPage extends StatelessWidget {
   final double rewardAmount;
   final int pointsUsed;
   final int remainingPoints;
+  final Future<int?> Function()? onRefreshPoints;
   final String businessType;
   final String? brandColor;
 
@@ -275,9 +278,11 @@ class CustomerLoyaltyQrPage extends StatelessWidget {
                               ),
                             ),
                           ),
-                          Text(
-                            '$remainingPoints left',
-                            style: theme.textTheme.bodySmall?.copyWith(
+                          _LiveRewardPoints(
+                            pointsUsed: pointsUsed,
+                            initialRemainingPoints: remainingPoints,
+                            onRefreshPoints: onRefreshPoints,
+                            textStyle: theme.textTheme.bodySmall?.copyWith(
                               color: colors.onSurfaceVariant,
                               fontWeight: FontWeight.w600,
                             ),
@@ -525,4 +530,66 @@ class _Step extends StatelessWidget {
       ],
     );
   }
+}
+
+
+class _LiveRewardPoints extends StatefulWidget {
+  const _LiveRewardPoints({
+    required this.pointsUsed,
+    required this.initialRemainingPoints,
+    required this.textStyle,
+    this.onRefreshPoints,
+  });
+
+  final int pointsUsed;
+  final int initialRemainingPoints;
+  final TextStyle? textStyle;
+  final Future<int?> Function()? onRefreshPoints;
+
+  @override
+  State<_LiveRewardPoints> createState() => _LiveRewardPointsState();
+}
+
+class _LiveRewardPointsState extends State<_LiveRewardPoints> {
+  late int _remainingPoints = widget.initialRemainingPoints;
+  Timer? _timer;
+  bool _refreshing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.onRefreshPoints != null) {
+      _timer = Timer.periodic(
+        const Duration(seconds: 3),
+        (_) => _refreshPoints(),
+      );
+    }
+  }
+
+  Future<void> _refreshPoints() async {
+    if (_refreshing || !mounted || widget.onRefreshPoints == null) return;
+    _refreshing = true;
+    try {
+      final latest = await widget.onRefreshPoints!();
+      if (mounted && latest != null && latest != _remainingPoints) {
+        setState(() => _remainingPoints = latest);
+      }
+    } catch (_) {
+      // Keep the last known balance; the next polling cycle will retry.
+    } finally {
+      _refreshing = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Text(
+        '$_remainingPoints left',
+        style: widget.textStyle,
+      );
 }

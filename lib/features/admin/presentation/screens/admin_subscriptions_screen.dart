@@ -1168,6 +1168,8 @@ class _CycleChip
     switch (cycle) {
       AdminBillingCycle.monthly =>
       'Monthly',
+      AdminBillingCycle.halfYearly =>
+      '6 Months',
       AdminBillingCycle.yearly =>
       'Yearly',
       AdminBillingCycle.unknown =>

@@ -1,5 +1,6 @@
 enum AdminBillingCycle {
   monthly,
+  halfYearly,
   yearly,
   unknown;
 
@@ -9,6 +10,9 @@ enum AdminBillingCycle {
     switch (value?.toUpperCase()) {
       case 'MONTHLY':
         return AdminBillingCycle.monthly;
+
+      case 'HALF_YEARLY':
+        return AdminBillingCycle.halfYearly;
 
       case 'YEARLY':
         return AdminBillingCycle.yearly;

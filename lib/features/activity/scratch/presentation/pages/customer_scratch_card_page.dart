@@ -118,7 +118,7 @@ class _CustomerScratchCardPageState
 
   setState(() {
   _error = alreadyRedeemed
-  ? 'You have already redeemed your scratch card. Please try again after 24 hours.'
+  ? 'You have already played for this business today. You can play again after midnight IST.'
       : serverMessage.isNotEmpty
   ? responseData is Map
   ? (responseData['message'] ??

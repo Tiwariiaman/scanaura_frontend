@@ -1386,7 +1386,7 @@ class _DashboardScreenState
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '$remaining imports remaining',
+                        limit < 0 ? 'Unlimited AI imports' : '$remaining AI imports remaining',
                         style: theme
                             .textTheme
                             .bodySmall
@@ -1400,7 +1400,7 @@ class _DashboardScreenState
                   ),
                 ),
                 Text(
-                  '$used / $limit',
+                  '$used / ${limit < 0 ? 'Unlimited' : limit}',
                   style: TextStyle(
                     fontWeight:
                     FontWeight.w800,
@@ -1427,9 +1427,11 @@ class _DashboardScreenState
             const SizedBox(height: 9),
 
             Text(
-              limit <= 0
-                  ? 'No AI import limit available.'
-                  : '$used of $limit AI imports used.',
+              limit < 0
+                  ? 'Your plan has unlimited AI imports.'
+                  : limit == 0
+                      ? 'No AI import limit available.'
+                      : '$used of $limit AI imports used. Text imports are unlimited.',
               style: theme
                   .textTheme
                   .bodySmall

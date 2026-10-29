@@ -67,29 +67,31 @@ class AiImportRepository {
     }
   }
 
-  Future<void> importMenu(
-      AiImportRequest request,
-      ) async {
+  Future<void> importMenu(AiImportRequest request) async {
+    await _importMenu(request, ApiConstants.aiMenuImport);
+  }
+
+  Future<void> importTextMenu(AiImportRequest request) async {
+    await _importMenu(request, ApiConstants.aiMenuTextImport);
+  }
+
+  Future<void> _importMenu(
+    AiImportRequest request,
+    String endpoint,
+  ) async {
     try {
-      final response =
-      await apiClient.post<Map<String, dynamic>>(
-        ApiConstants.aiMenuImport,
+      final response = await apiClient.post<Map<String, dynamic>>(
+        endpoint,
         data: request.toJson(),
       );
 
       final body = response.data;
-
       if (body == null) {
-        throw Exception(
-          'Empty response from AI import server.',
-        );
+        throw Exception('Empty response from import server.');
       }
 
-      final success = body['success'];
-
-      if (success == false) {
+      if (body['success'] == false) {
         final message = body['message'];
-
         throw Exception(
           message is String && message.isNotEmpty
               ? message
@@ -99,8 +101,7 @@ class AiImportRepository {
     } on DioException catch (error) {
       throw _handleError(
         error,
-        fallback:
-        'Unable to import menu. Please try again.',
+        fallback: 'Unable to import menu. Please try again.',
       );
     }
   }

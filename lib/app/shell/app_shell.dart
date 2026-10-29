@@ -581,49 +581,55 @@ class _DesktopNavigation extends StatelessWidget {
                     const EdgeInsets.only(
                       bottom: 4,
                     ),
-                    child: ListTile(
-                      onTap: () =>
-                          onSelected(
-                            index,
+                    child: Material(
+                      // Give ListTile its own Material surface so its selected
+                      // background and ink splashes are not painted underneath
+                      // the white DecoratedBox used by the desktop sidebar.
+                      color: Colors.transparent,
+                      child: ListTile(
+                        onTap: () =>
+                            onSelected(
+                              index,
+                            ),
+                        selected:
+                        selected,
+                        selectedTileColor:
+                        AppColors
+                            .primaryLight,
+                        shape:
+                        RoundedRectangleBorder(
+                          borderRadius:
+                          BorderRadius
+                              .circular(
+                            12,
                           ),
-                      selected:
-                      selected,
-                      selectedTileColor:
-                      AppColors
-                          .primaryLight,
-                      shape:
-                      RoundedRectangleBorder(
-                        borderRadius:
-                        BorderRadius
-                            .circular(
-                          12,
                         ),
-                      ),
-                      leading: Icon(
-                        selected
-                            ? item.selectedIcon
-                            : item.icon,
-                        color: selected
-                            ? AppColors
-                            .primary
-                            : AppColors
-                            .textSecondary,
-                      ),
-                      title: Text(
-                        item.label,
-                        style:
-                        TextStyle(
-                          fontWeight:
+                        leading: Icon(
                           selected
-                              ? FontWeight
-                              .w600
-                              : FontWeight
-                              .w400,
+                              ? item.selectedIcon
+                              : item.icon,
                           color: selected
                               ? AppColors
                               .primary
                               : AppColors
                               .textSecondary,
+                        ),
+                        title: Text(
+                          item.label,
+                          style:
+                          TextStyle(
+                            fontWeight:
+                            selected
+                                ? FontWeight
+                                .w600
+                                : FontWeight
+                                .w400,
+                            color: selected
+                                ? AppColors
+                                .primary
+                                : AppColors
+                                .textSecondary,
+                          ),
                         ),
                       ),
                     ),

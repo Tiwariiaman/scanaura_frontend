@@ -16,6 +16,7 @@ import '../../features/admin/presentation/screens/admin_dashboard_screen.dart';
 import '../../features/admin/presentation/screens/admin_qr_details_screen.dart';
 import '../../features/admin/presentation/screens/admin_qr_inventory_screen.dart';
 import '../../features/admin/presentation/screens/admin_qr_scanner_screen.dart';
+import '../../features/admin/presentation/screens/admin_referral_partners_screen.dart';
 import '../../features/admin/presentation/screens/admin_subscriptions_screen.dart';
 
 import '../../features/ai/presentation/ai_import_screen.dart';
@@ -451,6 +452,11 @@ class AppRouter {
                   ) {
                 return const AdminBusinessesScreen();
               },
+            ),
+
+            GoRoute(
+              path: '/admin/referral-partners',
+              builder: (context, state) => const AdminReferralPartnersScreen(),
             ),
 
             GoRoute(

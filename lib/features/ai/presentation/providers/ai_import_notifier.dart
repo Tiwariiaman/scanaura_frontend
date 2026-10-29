@@ -55,6 +55,7 @@ class AiImportNotifier
       status: AiImportStatus.analyzing,
       clearMenuResponse: true,
       clearError: true,
+      isTextImport: false,
     );
 
     try {
@@ -100,6 +101,7 @@ class AiImportNotifier
       clearError: true,
       clearMenuResponse: false,
       overwriteExistingMenu: false,
+      isTextImport: true,
     );
   }
 
@@ -130,9 +132,11 @@ class AiImportNotifier
         menuResponse.categories,
       );
 
-      await _repository.importMenu(
-        request,
-      );
+      if (state.isTextImport) {
+        await _repository.importTextMenu(request);
+      } else {
+        await _repository.importMenu(request);
+      }
 
       state = state.copyWith(
         status: AiImportStatus.success,

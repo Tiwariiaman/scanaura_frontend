@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/app_providers.dart';
 import '../data/models/subscription_request.dart';
+import '../data/models/subscription_plan_pricing.dart';
 import 'providers/subscription_notifier.dart';
 import 'providers/subscription_state.dart';
 import 'widgets/payment_screenshot_picker.dart';
@@ -604,6 +605,11 @@ class _SubscriptionRequestScreenState
       BuildContext context,
       ) {
     final theme = Theme.of(context);
+    final pricing = SubscriptionPlanPricing.find(widget.planName);
+    final selectedPrice =
+        pricing?.priceForCycle(_billingCycle) ?? 'Price unavailable';
+    final billingCycleLabel =
+        SubscriptionPlanPricing.billingCycleLabel(_billingCycle);
 
     return Container(
       width: double.infinity,
@@ -650,7 +656,7 @@ class _SubscriptionRequestScreenState
                 const SizedBox(height: 3),
 
                 Text(
-                  widget.planName,
+                  pricing?.name ?? widget.planName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleLarge?.copyWith(
@@ -660,6 +666,37 @@ class _SubscriptionRequestScreenState
                         .onPrimaryContainer,
                   ),
                 ),
+                if (pricing != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    pricing.description,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onPrimaryContainer,
+                      height: 1.35,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Amount for $billingCycleLabel',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onPrimaryContainer,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        selectedPrice,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: theme.colorScheme.onPrimaryContainer,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),

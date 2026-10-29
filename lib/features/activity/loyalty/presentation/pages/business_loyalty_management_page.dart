@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../../core/providers/app_providers.dart';
 import '../../models/loyalty_reward_response.dart';
 import '../../models/loyalty_settings_response.dart';
+import '../../models/loyalty_customer_response.dart';
+import '../../services/business_loyalty_api_service.dart';
 import '../../services/business_loyalty_rewards_api_service.dart';
 import '../../services/business_loyalty_settings_api_service.dart';
 
@@ -21,6 +24,7 @@ class _BusinessLoyaltyManagementPageState
     extends ConsumerState<BusinessLoyaltyManagementPage> {
   late final BusinessLoyaltySettingsApiService _settingsApi;
   late final BusinessLoyaltyRewardsApiService _rewardsApi;
+  late final BusinessLoyaltyApiService _loyaltyApi;
 
   bool _loading = true;
   bool _savingSettings = false;
@@ -30,6 +34,11 @@ class _BusinessLoyaltyManagementPageState
   bool _enabled = false;
 
   List<LoyaltyRewardResponse> _rewards = [];
+  List<LoyaltyCustomerResponse> _customers = [];
+  final TextEditingController _customerSearchController = TextEditingController();
+  String _customerSearch = '';
+  bool _loadingCustomers = false;
+  Timer? _customerRefreshTimer;
 
   @override
   void initState() {
@@ -44,8 +53,40 @@ class _BusinessLoyaltyManagementPageState
     _rewardsApi = BusinessLoyaltyRewardsApiService(
       apiClient: apiClient,
     );
+    _loyaltyApi = BusinessLoyaltyApiService(apiClient: apiClient);
 
     _loadLoyalty();
+    _loadCustomers();
+    // Keep the business customer balances fresh after rewards are granted
+    // from the scanner page.
+    _customerRefreshTimer = Timer.periodic(
+      const Duration(seconds: 8),
+      (_) {
+        if (mounted && !_loadingCustomers) {
+          _loadCustomers();
+        }
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _customerRefreshTimer?.cancel();
+    _customerSearchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadCustomers() async {
+    if (mounted) setState(() => _loadingCustomers = true);
+    try {
+      final customers = await _loyaltyApi.getBusinessCustomers();
+      if (!mounted) return;
+      setState(() => _customers = customers);
+    } catch (e) {
+      if (mounted) _showMessage(_cleanError(e), isError: true);
+    } finally {
+      if (mounted) setState(() => _loadingCustomers = false);
+    }
   }
 
   // ============================================================
@@ -584,7 +625,7 @@ class _BusinessLoyaltyManagementPageState
           if (!_loading)
             IconButton(
               tooltip: 'Refresh',
-              onPressed: _loadLoyalty,
+              onPressed: () { _loadLoyalty(); _loadCustomers(); },
               icon: const Icon(
                 Icons.refresh_rounded,
               ),
@@ -597,7 +638,9 @@ class _BusinessLoyaltyManagementPageState
         child: CircularProgressIndicator(),
       )
           : RefreshIndicator(
-        onRefresh: _loadLoyalty,
+        onRefresh: () async {
+          await Future.wait([_loadLoyalty(), _loadCustomers()]);
+        },
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(
@@ -650,6 +693,10 @@ class _BusinessLoyaltyManagementPageState
 
             const SizedBox(height: 10),
 
+            const SizedBox(height: 28),
+            _buildCustomersSection(theme, colorScheme),
+            const SizedBox(height: 10),
+
             _buildOwnerNote(
               theme,
               colorScheme,
@@ -657,6 +704,174 @@ class _BusinessLoyaltyManagementPageState
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildCustomersSection(ThemeData theme, ColorScheme colors) {
+    final query = _customerSearch.trim().toLowerCase();
+
+    final filtered = _customers.where((customer) {
+      return customer.customerName.toLowerCase().contains(query) ||
+          customer.mobileNumber.toLowerCase().contains(query);
+    }).toList(growable: false);
+
+    final totalPoints = _customers.fold<int>(
+      0,
+          (sum, customer) => sum + customer.pointsBalance,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Loyalty customers',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Refresh customers',
+              onPressed: _loadingCustomers ? null : _loadCustomers,
+              icon: const Icon(Icons.refresh_rounded),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          '${_customers.length} customers · $totalPoints points currently held',
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: colors.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _customerSearchController,
+          onChanged: (value) {
+            setState(() {
+              _customerSearch = value;
+            });
+          },
+          decoration: InputDecoration(
+            hintText: 'Search customer name or mobile number',
+            prefixIcon: const Icon(Icons.search_rounded),
+            suffixIcon: _customerSearch.isEmpty
+                ? null
+                : IconButton(
+              icon: const Icon(Icons.clear_rounded),
+              onPressed: () {
+                _customerSearchController.clear();
+                setState(() {
+                  _customerSearch = '';
+                });
+              },
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (_loadingCustomers && _customers.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(
+              child: CircularProgressIndicator(),
+            ),
+          )
+        else if (filtered.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              color: colors.surfaceContainerHighest.withOpacity(0.45),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Text(
+              _customers.isEmpty
+                  ? 'No loyalty customers yet. Customers will appear here after their first verified visit.'
+                  : 'No customers match your search.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium,
+            ),
+          )
+        else
+          ...filtered.map(
+                (customer) => Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    CircleAvatar(
+                      child: Text(
+                        customer.customerName.trim().isEmpty
+                            ? '?'
+                            : customer.customerName
+                            .trim()
+                            .substring(0, 1)
+                            .toUpperCase(),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            customer.customerName.trim().isEmpty
+                                ? 'Unnamed customer'
+                                : customer.customerName,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          SelectableText(
+                            customer.mobileNumber,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            'Earned ${customer.totalPointsEarned} · '
+                                'Redeemed ${customer.totalPointsRedeemed}',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          '${customer.pointsBalance}',
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: colors.primary,
+                          ),
+                        ),
+                        Text(
+                          'points',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 

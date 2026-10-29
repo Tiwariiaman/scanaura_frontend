@@ -266,7 +266,7 @@ class MenuItemCard extends StatelessWidget {
         const SizedBox(width: 8),
 
         IconButton(
-          tooltip: 'Share item on WhatsApp',
+          tooltip: 'Share item',
           onPressed: onShare,
           icon: const Icon(Icons.share_rounded),
           color: theme.colorScheme.primary,
@@ -448,7 +448,7 @@ class MenuItemCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               IconButton(
-                tooltip: 'Share item on WhatsApp',
+                tooltip: 'Share item',
                 onPressed: onShare,
                 icon: const Icon(Icons.share_rounded),
                 color: theme.colorScheme.primary,

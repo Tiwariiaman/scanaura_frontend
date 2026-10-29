@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../auth/presentation/providers/auth_notifier.dart';
+import '../../../../core/providers/app_providers.dart';
+import '../../data/model/referral_partner_response.dart';
 import '../../data/model/business_summary_response.dart';
 import '../providers/admin_notifier.dart';
 import '../providers/admin_state.dart';
@@ -20,8 +22,12 @@ class AdminBusinessesScreen extends ConsumerStatefulWidget {
 
 class _AdminBusinessesScreenState
     extends ConsumerState<AdminBusinessesScreen> {
-  final TextEditingController _searchController =
-  TextEditingController();
+  final TextEditingController _searchController = TextEditingController();
+  final TextEditingController _businessTypeFilter = TextEditingController();
+  final TextEditingController _subscriptionStatusFilter = TextEditingController();
+  final TextEditingController _partnerFilter = TextEditingController();
+  final TextEditingController _pinFilter = TextEditingController();
+  List<ReferralPartnerResponse> _referralPartners = [];
 
   @override
   void initState() {
@@ -35,14 +41,29 @@ class _AdminBusinessesScreenState
         ref
             .read(adminSubscriptionNotifierProvider.notifier)
             .loadActivePlans(),
+        _loadReferralPartners(),
       ]);
     });
+  }
+
+
+  Future<void> _loadReferralPartners() async {
+    try {
+      final partners = await ref.read(adminRepositoryProvider).getReferralPartners();
+      if (mounted) setState(() => _referralPartners = partners);
+    } catch (_) {
+      // Keep the page usable if partner lookup is unavailable; other filters still work.
+    }
   }
 
 
   @override
   void dispose() {
     _searchController.dispose();
+    _businessTypeFilter.dispose();
+    _subscriptionStatusFilter.dispose();
+    _partnerFilter.dispose();
+    _pinFilter.dispose();
     super.dispose();
   }
 
@@ -55,6 +76,15 @@ class _AdminBusinessesScreenState
         .read(adminNotifierProvider.notifier)
         .searchBusinesses(
       _searchController.text,
+    );
+  }
+
+  Future<void> _applyBusinessFilters() async {
+    await ref.read(adminNotifierProvider.notifier).filterBusinesses(
+      businessType: _businessTypeFilter.text,
+      subscriptionStatus: _subscriptionStatusFilter.text,
+      partner: _partnerFilter.text,
+      pin: _pinFilter.text,
     );
   }
 
@@ -828,9 +858,9 @@ class _AdminBusinessesScreenState
                       context,
                       state,
                     ),
-                    const SizedBox(
-                      height: 14,
-                    ),
+                    const SizedBox(height: 10),
+                    _buildReferralFilters(context, state),
+                    const SizedBox(height: 14),
                     _buildBusinessCount(
                       context,
                       state,
@@ -861,6 +891,140 @@ class _AdminBusinessesScreenState
             ),
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildReferralFilters(BuildContext context, AdminState state) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    Widget dropdown({
+      required TextEditingController controller,
+      required String label,
+      required List<DropdownMenuItem<String>> items,
+    }) {
+      final current = controller.text;
+      return DropdownButtonFormField<String>(
+        value: items.any((item) => item.value == current) ? current : '',
+        isExpanded: true,
+        decoration: InputDecoration(
+          labelText: label,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+          filled: true,
+          fillColor: colorScheme.surface,
+        ),
+        items: items,
+        onChanged: state.isLoading ? null : (value) {
+          controller.text = value ?? '';
+          setState(() {});
+        },
+      );
+    }
+
+    final businessTypes = <DropdownMenuItem<String>>[
+      const DropdownMenuItem(value: '', child: Text('All business types')),
+      const DropdownMenuItem(value: 'FOOD', child: Text('Food / Restaurant / Cafe')),
+      const DropdownMenuItem(value: 'HOTEL', child: Text('Hotel')),
+      const DropdownMenuItem(value: 'RETAIL', child: Text('Retail')),
+      const DropdownMenuItem(value: 'ECOMMERCE', child: Text('E-commerce')),
+      const DropdownMenuItem(value: 'SERVICES', child: Text('Services / Salon')),
+      const DropdownMenuItem(value: 'PERSONAL_BRAND', child: Text('Personal brand')),
+      const DropdownMenuItem(value: 'OTHER', child: Text('Other')),
+    ];
+    final subscriptionStatuses = <DropdownMenuItem<String>>[
+      const DropdownMenuItem(value: '', child: Text('All subscription statuses')),
+      const DropdownMenuItem(value: 'TRIAL', child: Text('Trial')),
+      const DropdownMenuItem(value: 'ACTIVE', child: Text('Active')),
+      const DropdownMenuItem(value: 'PENDING', child: Text('Pending')),
+      const DropdownMenuItem(value: 'EXPIRED', child: Text('Expired')),
+      const DropdownMenuItem(value: 'CANCELLED', child: Text('Cancelled')),
+      const DropdownMenuItem(value: 'REJECTED', child: Text('Rejected')),
+    ];
+    final partnerNames = <DropdownMenuItem<String>>[
+      const DropdownMenuItem(value: '', child: Text('All referral partners')),
+      ..._referralPartners
+          .map((partner) => partner.name.trim())
+          .where((name) => name.isNotEmpty)
+          .toSet()
+          .map((name) => DropdownMenuItem(
+            value: name,
+            child: Text(name, overflow: TextOverflow.ellipsis),
+          )),
+    ];
+    final partnerPins = <DropdownMenuItem<String>>[
+      const DropdownMenuItem(value: '', child: Text('All Admin PINs')),
+      ..._referralPartners.map((partner) => DropdownMenuItem(
+        value: partner.pin,
+        child: Text('${partner.pin}  ·  ${partner.name}', overflow: TextOverflow.ellipsis),
+      )),
+    ];
+
+    final fields = <Widget>[
+      dropdown(controller: _businessTypeFilter, label: 'Business type', items: businessTypes),
+      dropdown(controller: _subscriptionStatusFilter, label: 'Subscription status', items: subscriptionStatuses),
+      dropdown(controller: _partnerFilter, label: 'Created by partner', items: partnerNames),
+      dropdown(controller: _pinFilter, label: 'Admin PIN', items: partnerPins),
+    ];
+
+    void clearFilters() {
+      _businessTypeFilter.clear();
+      _subscriptionStatusFilter.clear();
+      _partnerFilter.clear();
+      _pinFilter.clear();
+      _searchController.clear();
+      ref.read(adminNotifierProvider.notifier).loadBusinesses();
+      setState(() {});
+    }
+
+    return Card(
+      elevation: 0,
+      color: colorScheme.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: colorScheme.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(children: [
+              Icon(Icons.filter_alt_rounded, color: colorScheme.primary),
+              const SizedBox(width: 8),
+              Expanded(child: Text('Filter businesses', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
+            ]),
+            const SizedBox(height: 14),
+            LayoutBuilder(builder: (context, constraints) {
+              final columns = constraints.maxWidth < 520 ? 1 : 2;
+              return Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  for (final field in fields)
+                    SizedBox(width: (constraints.maxWidth - (columns == 2 ? 12 : 0)) / columns, child: field),
+                ],
+              );
+            }),
+            const SizedBox(height: 14),
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: state.isLoading ? null : clearFilters,
+                  icon: const Icon(Icons.restart_alt_rounded),
+                  label: const Text('Clear filters'),
+                ),
+                FilledButton.icon(
+                  onPressed: state.isLoading ? null : _applyBusinessFilters,
+                  icon: const Icon(Icons.filter_alt_rounded),
+                  label: const Text('Apply filters'),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -991,86 +1155,25 @@ class _AdminBusinessesScreenState
       BuildContext context,
       AdminState state,
       ) {
-    return LayoutBuilder(
-      builder: (
-          context,
-          constraints,
-          ) {
-        if (constraints.maxWidth < 800) {
-          return Column(
-            children: state.businesses.map(
-                  (business) {
-                return Padding(
-                  padding:
-                  const EdgeInsets.only(
-                    bottom: 12,
-                  ),
-                  child: _buildBusinessCard(
-                    context,
-                    business,
-                    state,
-                  ),
-                );
-              },
-            ).toList(),
-          );
-        }
-
-        return Card(
-          clipBehavior:
-          Clip.antiAlias,
-          child: SingleChildScrollView(
-            scrollDirection:
-            Axis.horizontal,
-            child: DataTable(
-              columnSpacing: 24,
-              horizontalMargin: 18,
-              columns: const [
-                DataColumn(
-                  label: Text('Business'),
-                ),
-                DataColumn(
-                  label: Text('Owner'),
-                ),
-                DataColumn(
-                  label: Text('City'),
-                ),
-                DataColumn(
-                  label: Text('Plan'),
-                ),
-                DataColumn(
-                  label: Text('Status'),
-                ),
-                DataColumn(
-                  label: Text('Today'),
-                ),
-                DataColumn(
-                  label: Text('Yesterday'),
-                ),
-                DataColumn(
-                  label: Text('7 Days'),
-                ),
-                DataColumn(
-                  label: Text('Total'),
-                ),
-                DataColumn(
-                  label: Text('Action'),
-                ),
-              ],
-              rows: state.businesses
-                  .map(
-                    (business) =>
-                    _buildDataRow(
-                      context,
-                      business,
-                      state,
-                    ),
-              )
-                  .toList(),
-            ),
-          ),
-        );
-      },
+    // Use the same business card on every platform. The old desktop-only
+    // DataTable exposed a different set of fields and made row actions hard
+    // to use in web layouts.
+    if (state.businesses.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 920),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: state.businesses.map((business) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _buildBusinessCard(context, business, state),
+            );
+          }).toList(),
+        ),
+      ),
     );
   }
 
@@ -1119,16 +1222,30 @@ class _AdminBusinessesScreenState
                 : business.city,
           ),
         ),
+        DataCell(Text(_formatBusinessType(business.businessType))),
+        DataCell(
+          SizedBox(
+            width: 150,
+            child: Text(
+              business.referralPartnerName?.trim().isNotEmpty == true
+                  ? business.referralPartnerName!
+                  : 'Super Admin / legacy',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ),
         DataCell(
           Text(
-            business.currentPlan ?? '—',
+            business.referralPin?.trim().isNotEmpty == true
+                ? business.referralPin!
+                : 'Not recorded',
+            style: const TextStyle(fontWeight: FontWeight.w700),
           ),
         ),
-        DataCell(
-          _StatusChip(
-            active: business.active,
-          ),
-        ),
+        DataCell(Text(business.currentPlan ?? '—')),
+        DataCell(Text(business.subscriptionStatus.name.toUpperCase())),
+        DataCell(_StatusChip(active: business.active)),
         DataCell(
           _ScanCountText(
             value: business.todayScans,
@@ -1208,6 +1325,19 @@ class _AdminBusinessesScreenState
         ),
       ],
     );
+  }
+
+  String _formatBusinessType(String? value) {
+    switch ((value ?? '').trim().toUpperCase()) {
+      case 'FOOD': return 'Food / Restaurant / Cafe';
+      case 'HOTEL': return 'Hotel';
+      case 'RETAIL': return 'Retail';
+      case 'ECOMMERCE': return 'E-commerce';
+      case 'SERVICES': return 'Services / Salon';
+      case 'PERSONAL_BRAND': return 'Personal brand';
+      case 'OTHER': return 'Other';
+      default: return (value?.trim().isNotEmpty == true) ? value! : '—';
+    }
   }
 
   // ============================================================
@@ -1333,6 +1463,22 @@ class _AdminBusinessesScreenState
               value: business.city.isEmpty
                   ? '—'
                   : business.city,
+            ),
+            _DetailRow(
+              label: 'Business type',
+              value: _formatBusinessType(business.businessType),
+            ),
+            _DetailRow(
+              label: 'Created by',
+              value: business.referralPartnerName?.trim().isNotEmpty == true
+                  ? business.referralPartnerName!
+                  : 'Super Admin / legacy account',
+            ),
+            _DetailRow(
+              label: 'Admin PIN',
+              value: business.referralPin?.trim().isNotEmpty == true
+                  ? business.referralPin!
+                  : 'Not recorded',
             ),
             _DetailRow(
               label: 'Plan',
