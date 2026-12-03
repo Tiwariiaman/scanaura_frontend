@@ -52,6 +52,8 @@ class CustomerSelectionController {
     required String selectionId,
     required String itemName,
     required double unitPrice,
+    String? variantId,
+    String? variantName,
   }) {
     if (_items.containsKey(selectionId)) {
       _items.remove(selectionId);
@@ -62,6 +64,8 @@ class CustomerSelectionController {
       selectionId: selectionId,
       itemName: itemName,
       unitPrice: unitPrice,
+      variantId: variantId,
+      variantName: variantName,
     );
   }
 

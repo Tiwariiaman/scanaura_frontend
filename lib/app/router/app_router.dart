@@ -37,6 +37,21 @@ import '../../features/business/presentation/business_screen.dart';
 import '../../features/common/presentation/screens/contact_us_screen.dart';
 
 import '../../features/dashboard/presentation/dashboard_screen.dart';
+import '../../features/operations/presentation/order_dashboard_screen.dart';
+import '../../features/operations/presentation/queue_dashboard_screen.dart';
+import '../../features/operations/presentation/appointment_dashboard_screen.dart';
+import '../../features/operations/presentation/appointment_settings_screen.dart';
+import '../../features/hotel/presentation/hotel_dashboard_screen.dart';
+import '../../features/hotel/presentation/public_hotel_booking_screen.dart';
+import '../../features/hotel/presentation/hotel_customer_tracking_screen.dart';
+import '../../features/analytics/presentation/business_analytics_screen.dart';
+import '../../features/operations/presentation/customer_tracking_screen.dart';
+import '../../features/operations/presentation/customer_service_explorer_screen.dart';
+import '../../features/business/presentation/providers/business_notifier.dart';
+import '../../features/business/presentation/business_feature_policy.dart';
+import '../../features/business/presentation/business_feature_gate.dart';
+import '../../features/payment/presentation/payment_settings_screen.dart';
+import '../../features/payment/presentation/online_payments_screen.dart';
 
 import '../../features/landing/presentation/ScanAuraNotFoundScreen.dart';
 import '../../features/landing/presentation/landing_gate.dart';
@@ -87,6 +102,8 @@ class AppRouter {
         final isPublicRoute =
             path == '/q' ||
                 path.startsWith('/q/') ||
+                path.startsWith('/hotel/book/') ||
+                path.startsWith('/hotel/track/') ||
                 path == '/contact-us' ||
                 path == '/terms-and-conditions' ||
                 path == '/privacy-policy' ||
@@ -155,6 +172,10 @@ class AppRouter {
         // ------------------------------------------------------------
 
         if (authState.isBusinessOwner) {
+          final business = container.read(businessNotifierProvider).business;
+          if (path.startsWith('/hotel') && !BusinessFeaturePolicy.isHotel(business)) return '/dashboard';
+          if (path.startsWith('/appointments') || path.startsWith('/queue')) return '/dashboard';
+          if (path.startsWith('/orders') && !BusinessFeaturePolicy.supportsOrders(business)) return '/dashboard';
           if (isAuthRoute ||
               path == '/admin' ||
               path.startsWith('/admin/')) {
@@ -330,36 +351,39 @@ class AppRouter {
 
         GoRoute(
           path: '/q/:qrCode',
-          builder: (
-              context,
-              state,
-              ) {
-            final qrCode =
-            state.pathParameters['qrCode'];
+          builder: (context, state) {
+            final qrCode = state.pathParameters['qrCode'];
 
-            if (qrCode == null ||
-                qrCode.isEmpty) {
+            if (qrCode == null || qrCode.isEmpty) {
               return const Scaffold(
                 body: Center(
-                  child: Text(
-                    'Invalid QR code.',
-                  ),
+                  child: Text('Invalid QR code.'),
                 ),
               );
             }
 
             return PublicLandingScreen(
               qrCode: qrCode,
+
+              // Open public menu
               onOpenMenu: () {
-                context.push(
-                  '/q/$qrCode/menu',
-                );
+                context.push('/q/$qrCode/menu');
               },
+
+              // Open payment page
               onOpenPayment: () {
-                context.push(
-                  '/q/$qrCode/payment',
-                );
-            },
+                context.push('/q/$qrCode/payment');
+              },
+
+              // Track order or queue
+              onTrack: () {
+                context.push('/q/$qrCode/track');
+              },
+
+              // Explore services
+              onOpenServices: () {
+                context.push('/q/$qrCode/services');
+              },
             );
           },
         ),
@@ -415,6 +439,58 @@ class AppRouter {
               qrCode: qrCode,
             );
           },
+
+        ),
+
+        GoRoute(
+          path: '/q/:qrCode/track',
+          builder: (context, state) {
+            final qrCode = state.pathParameters['qrCode'] ?? '';
+            return CustomerTrackingScreen(
+              qrCode: qrCode,
+              initialReference: state.uri.queryParameters['reference'],
+              initialPhone: state.uri.queryParameters['phone'],
+            );
+          },
+        ),
+
+        GoRoute(
+          path: '/q/:qrCode/services',
+          builder: (context, state) {
+            final qrCode = state.pathParameters['qrCode'] ?? '';
+            return CustomerServiceExplorerScreen(qrCode: qrCode);
+          },
+        ),
+
+        // ==========================================================
+        // PUBLIC CUSTOMER OPERATIONS (QR)
+        // ==========================================================
+
+        GoRoute(
+          path: '/q/:qrCode/queue',
+          builder: (context, state) => CustomerServiceExplorerScreen(
+            qrCode: state.pathParameters['qrCode']!,
+          ),
+        ),
+        GoRoute(
+          path: '/q/:qrCode/appointments/:serviceId',
+          builder: (context, state) => CustomerServiceExplorerScreen(
+            qrCode: state.pathParameters['qrCode']!,
+          ),
+        ),
+        GoRoute(
+          path: '/hotel/book/:slug',
+          builder: (context, state) => PublicHotelBookingScreen(
+            businessSlug: state.pathParameters['slug']!,
+          ),
+        ),
+        GoRoute(
+          path: '/hotel/track/:slug',
+          builder: (context, state) => HotelCustomerTrackingScreen(
+            businessSlug: state.pathParameters['slug']!,
+            initialReservationId: state.uri.queryParameters['reservationId'],
+            initialPhone: state.uri.queryParameters['phone'],
+          ),
         ),
 
         // ==========================================================
@@ -546,6 +622,51 @@ class AppRouter {
                   ) {
                 return const DashboardScreen();
               },
+            ),
+
+            // ------------------------------------------------------
+            // BUSINESS OPERATIONS
+            // ------------------------------------------------------
+
+            GoRoute(
+              path: '/orders',
+              builder: (context, state) => const BusinessFeatureGate(featureKey: 'FULL_ORDERING', child: OrderDashboardScreen()),
+            ),
+            GoRoute(
+              path: '/queue',
+              builder: (context, state) => const BusinessFeatureGate(featureKey: 'QUEUE_MANAGEMENT', child: QueueDashboardScreen()),
+            ),
+            GoRoute(
+              path: '/appointments',
+              builder: (context, state) => const BusinessFeatureGate(featureKey: 'APPOINTMENTS', child: AppointmentDashboardScreen()),
+            ),
+            GoRoute(
+              path: '/appointments/settings',
+              builder: (context, state) => const BusinessFeatureGate(featureKey: 'APPOINTMENTS', child: AppointmentSettingsScreen()),
+            ),
+            GoRoute(
+              path: '/hotel',
+              builder: (context, state) => const BusinessFeatureGate(featureKey: 'HOTEL_OPERATIONS', child: HotelDashboardScreen()),
+            ),
+            GoRoute(
+              path: '/hotel/rooms',
+              builder: (context, state) => const BusinessFeatureGate(featureKey: 'HOTEL_OPERATIONS', child: HotelDashboardScreen(initialTabIndex: 1)),
+            ),
+            GoRoute(
+              path: '/hotel/orders',
+              builder: (context, state) => const BusinessFeatureGate(featureKey: 'HOTEL_OPERATIONS', child: OrderDashboardScreen()),
+            ),
+            GoRoute(
+              path: '/business/online-payments',
+              builder: (context, state) => const OnlinePaymentsScreen(),
+            ),
+            GoRoute(
+              path: '/business/payment-settings',
+              builder: (context, state) => const PaymentSettingsScreen(),
+            ),
+            GoRoute(
+              path: '/business/analytics',
+              builder: (context, state) => const BusinessAnalyticsScreen(),
             ),
 
             // ------------------------------------------------------

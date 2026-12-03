@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:scanaura_frontend/features/subscription/presentation/subscription_request_screen.dart';
 
+import '../../business/presentation/providers/business_notifier.dart';
+import '../../business/presentation/providers/business_state.dart';
 import '../data/models/subscription_history_response.dart';
 import '../data/models/subscription_plan_pricing.dart';
+
 import 'providers/subscription_notifier.dart';
 import 'providers/subscription_state.dart';
 
@@ -32,6 +35,10 @@ class _SubscriptionScreenState
 
     WidgetsBinding.instance.addPostFrameCallback(
           (_) async {
+        final businessState = ref.read(businessNotifierProvider);
+        if (businessState.status == BusinessStatus.initial) {
+          await ref.read(businessNotifierProvider.notifier).loadMyBusiness();
+        }
         final notifier = ref.read(
           subscriptionNotifierProvider.notifier,
         );
@@ -47,6 +54,7 @@ class _SubscriptionScreenState
     final state = ref.watch(
       subscriptionNotifierProvider,
     );
+    final business = ref.watch(businessNotifierProvider).business;
 
     if (state.status == SubscriptionStatusState.loading) {
       return const Scaffold(
@@ -158,7 +166,7 @@ class _SubscriptionScreenState
 
                         const SizedBox(height: 28),
 
-                        _buildLaunchSection(context),
+                        _buildLaunchSection(context, business?.businessType),
 
                         const SizedBox(height: 28),
 
@@ -547,7 +555,20 @@ class _SubscriptionScreenState
   // LAUNCH OFFER
   // ============================================================
 
-  Widget _buildLaunchSection(BuildContext context) {
+  Widget _buildLaunchSection(BuildContext context, String? businessType) {
+    final isHotel = (businessType ?? '').trim().toUpperCase() == 'HOTEL';
+    if (isHotel) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Hotel subscription', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
+          const SizedBox(height: 6),
+          const Text('Hotel Pro is the dedicated yearly plan for hotel booking and room operations.', style: TextStyle(color: _textSecondary, fontSize: 14, height: 1.45)),
+          const SizedBox(height: 18),
+          _buildSubscriptionPlanCard(context, plan: SubscriptionPlanPricing.hotelPro, isPlus: true, isHotelPro: true),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -559,7 +580,7 @@ class _SubscriptionScreenState
         ),
         const SizedBox(height: 6),
         const Text(
-          'Both plans include essential business tools. Plus is designed for the full ordering system when it launches.',
+          'Both plans include essential business tools. Plus adds the in-app ordering system and supported business operations.',
           style: TextStyle(
             color: _textSecondary,
             fontSize: 14,
@@ -608,6 +629,7 @@ class _SubscriptionScreenState
       BuildContext context, {
         required SubscriptionPlanPricing plan,
         required bool isPlus,
+        bool isHotelPro = false,
       }) {
     return Container(
       decoration: BoxDecoration(
@@ -652,8 +674,8 @@ class _SubscriptionScreenState
                       color: _softGreen,
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: const Text(
-                      'ADVANCED',
+                    child: Text(
+                      isHotelPro ? 'HOTEL OPERATIONS' : 'ADVANCED',
                       style: TextStyle(
                         color: _primary,
                         fontSize: 10,
@@ -684,8 +706,8 @@ class _SubscriptionScreenState
               ),
             ),
             const SizedBox(height: 8),
-            _buildPlanPriceRow('Monthly', plan.monthlyPrice),
-            _buildPlanPriceRow('Half-yearly · 6 months', plan.halfYearlyPrice),
+            if (!isHotelPro) _buildPlanPriceRow('Monthly', plan.monthlyPrice),
+            if (!isHotelPro) _buildPlanPriceRow('Half-yearly · 6 months', plan.halfYearlyPrice),
             _buildPlanPriceRow('Yearly · 12 months', plan.yearlyPrice),
             const SizedBox(height: 10),
             const Divider(),
@@ -709,10 +731,15 @@ class _SubscriptionScreenState
               '${plan.aiImportLimit} per subscription',
             ),
             _buildPlanFeatureRow('Text imports', 'Unlimited'),
-            _buildPlanFeatureRow('WhatsApp ordering', 'Included'),
-            _buildPlanFeatureRow(
+            if (!isHotelPro) _buildPlanFeatureRow('WhatsApp ordering', 'Included'),
+            if (isHotelPro) ...[
+              _buildPlanFeatureRow('Hotel room categories and physical rooms', 'Included'),
+              _buildPlanFeatureRow('Online room booking requests and guest records', 'Included'),
+              _buildPlanFeatureRow('Guest documents, check-in and checkout approval', 'Included'),
+              _buildPlanFeatureRow('Room-service orders and guest folios', 'Included'),
+            ] else _buildPlanFeatureRow(
               'Full ScanAura ordering system',
-              isPlus ? 'Included when launched; not active yet' : 'Not included',
+              isPlus ? 'Included' : 'Not included',
               positive: false,
             ),
             const SizedBox(height: 18),

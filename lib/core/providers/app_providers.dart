@@ -12,6 +12,9 @@ import '../network/api_client.dart';
 import '../network/image_upload_service.dart';
 import '../storage/secure_storage_service.dart';
 import '../../features/auth/data/auth_repository.dart';
+import '../../features/payment/data/payment_settings_repository.dart';
+import '../../features/hotel/data/hotel_repository.dart';
+import '../../features/ordering/data/order_repository.dart';
 
 final secureStorageProvider = Provider<SecureStorageService>((ref) {
   return SecureStorageService();
@@ -101,4 +104,16 @@ final supportSessionActiveProvider = FutureProvider<bool>((ref) {
   return ref
       .read(secureStorageProvider)
       .isBusinessSupportSessionActive();
+});
+
+final paymentSettingsRepositoryProvider = Provider<PaymentSettingsRepository>((ref) {
+  return PaymentSettingsRepository(ref.read(apiClientProvider));
+});
+
+final hotelRepositoryProvider = Provider<HotelRepository>((ref) {
+  return HotelRepository(ref.read(apiClientProvider));
+});
+
+final orderRepositoryProvider = Provider<OrderRepository>((ref) {
+  return OrderRepository(ref.read(apiClientProvider));
 });

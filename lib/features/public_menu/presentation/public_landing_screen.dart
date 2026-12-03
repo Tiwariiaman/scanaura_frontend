@@ -25,11 +25,18 @@ class PublicLandingScreen extends ConsumerStatefulWidget {
     required this.qrCode,
     required this.onOpenMenu,
     required this.onOpenPayment,
+    this.onTrack,
+    this.onOpenServices,
   });
 
   final String qrCode;
   final VoidCallback onOpenMenu;
   final VoidCallback onOpenPayment;
+
+  /// Optional callbacks to preserve compatibility with existing router callers.
+  /// Wire these from the app router to enable order/queue tracking and services.
+  final VoidCallback? onTrack;
+  final VoidCallback? onOpenServices;
 
   @override
   ConsumerState<PublicLandingScreen> createState() =>
@@ -273,10 +280,13 @@ class _PublicLandingScreenState
         body: SafeArea(
           child: _LandingContent(
             landing: landing,
+            qrCode: widget.qrCode,
             theme: theme,
             scratchCardEnabled: _scratchCardEnabled,
             onShare: _sharePage,
             onOpenMenu: widget.onOpenMenu,
+            onTrack: widget.onTrack ?? () {},
+            onOpenServices: widget.onOpenServices ?? widget.onOpenMenu,
             onCall: _callBusiness,
             onWhatsApp: _openWhatsApp,
             onOpenExternalLink: _openExternalLink,
@@ -370,10 +380,13 @@ class _PublicLandingScreenState
 class _LandingContent extends StatelessWidget {
   const _LandingContent({
     required this.landing,
+    required this.qrCode,
     required this.theme,
     required this.scratchCardEnabled,
     required this.onShare,
     required this.onOpenMenu,
+    required this.onTrack,
+    required this.onOpenServices,
     required this.onCall,
     required this.onWhatsApp,
     required this.onOpenExternalLink,
@@ -381,11 +394,14 @@ class _LandingContent extends StatelessWidget {
   });
 
   final LandingResponse landing;
+  final String qrCode;
   final PublicTheme theme;
   final bool scratchCardEnabled;
 
   final VoidCallback onShare;
   final VoidCallback onOpenMenu;
+  final VoidCallback onTrack;
+  final VoidCallback onOpenServices;
 
   final Future<void> Function(String phone) onCall;
   final Future<void> Function(String phone) onWhatsApp;
@@ -468,7 +484,7 @@ class _LandingContent extends StatelessWidget {
     switch (
     landing.businessType.trim().toUpperCase()) {
       case 'HOTEL':
-        return 'Explore Rooms & Menu';
+        return 'Explore Rooms';
 
       case 'SERVICES':
       case 'SALON':
@@ -1063,9 +1079,11 @@ class _LandingContent extends StatelessWidget {
             width: double.infinity,
             height: 50,
             child: FilledButton(
-              onPressed: landing.menuAvailable
-                  ? onOpenMenu
-                  : null,
+              onPressed: landing.businessType.trim().toUpperCase() == 'HOTEL'
+                  ? (landing.publicSlug?.trim().isNotEmpty == true ? () => context.push('/hotel/book/${landing.publicSlug}') : null)
+                  : (landing.businessType.trim().toUpperCase() == 'SERVICES' || landing.menuAvailable)
+                      ? (landing.businessType.trim().toUpperCase() == 'SERVICES' ? onOpenServices : onOpenMenu)
+                      : null,
               style: FilledButton.styleFrom(
                 backgroundColor: theme.primary,
                 foregroundColor: theme.onPrimary,
@@ -1111,6 +1129,27 @@ class _LandingContent extends StatelessWidget {
               ),
             ),
           ),
+          if ((landing.fullOrderingEnabled && landing.orderingMode == 'FULL_ORDERING') || landing.hotelOperationsEnabled) ...[
+            if (landing.businessType.trim().toUpperCase() == 'HOTEL') ...[
+              const SizedBox(height: 8),
+              SizedBox(width: double.infinity, child: OutlinedButton.icon(
+                onPressed: landing.menuAvailable ? onOpenMenu : null,
+                icon: const Icon(Icons.room_service_outlined),
+                label: const Text('Explore Services'),
+              )),
+            ],
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: TextButton.icon(
+                onPressed: landing.businessType.trim().toUpperCase() == 'HOTEL'
+                    ? (landing.publicSlug?.trim().isNotEmpty == true ? () => context.push('/hotel/track/${landing.publicSlug}') : null)
+                    : onTrack,
+                icon: const Icon(Icons.track_changes_outlined),
+                label: Text(landing.businessType.trim().toUpperCase() == 'HOTEL' ? 'Track booking / stay' : landing.businessType.trim().toUpperCase() == 'SERVICES' ? 'Track appointment / queue' : 'Track order'),
+              ),
+            ),
+          ],
         ],
       ),
     );

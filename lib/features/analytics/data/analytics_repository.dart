@@ -1,0 +1,2 @@
+import '../../../core/network/api_client.dart';
+class AnalyticsRepository { final ApiClient api; AnalyticsRepository(this.api); Future<Map<String,dynamic>> summary(DateTime from,DateTime to) async { final r=await api.dio.get('/api/v1/business/analytics/summary',queryParameters:{'from':from.toIso8601String().substring(0,10),'to':to.toIso8601String().substring(0,10)});return Map<String,dynamic>.from(r.data['data'] as Map); } }

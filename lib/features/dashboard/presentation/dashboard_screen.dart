@@ -2,10 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:intl/intl.dart';
 
 import '../../subscription/data/models/subscription_response.dart';
+import '../../ordering/data/order_dashboard_summary.dart';
 import 'providers/dashboard_notifier.dart';
 import 'providers/dashboard_state.dart';
+
+class _ModernAction {
+  const _ModernAction(this.title, this.subtitle, this.icon, this.route);
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final String route;
+}
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -93,6 +103,13 @@ class _DashboardScreenState
       );
     }
 
+    final businessType = state.businessDashboard?.businessType.trim().toUpperCase() ?? 'OTHER';
+    if (businessType != 'SERVICES') {
+      return _buildModernDashboard(context, state);
+    }
+
+    // Services keeps the previous dashboard layout until its ordering and
+    // appointment modules are reintroduced in a later release.
     return RefreshIndicator(
       onRefresh: () {
         return ref
@@ -164,6 +181,234 @@ class _DashboardScreenState
         ),
       ),
     );
+  }
+
+  // ============================================================
+  // MODERN BUSINESS DASHBOARD (NON-SERVICES)
+  // ============================================================
+
+  Widget _buildModernDashboard(BuildContext context, DashboardState state) {
+    final business = state.businessDashboard;
+    final summary = state.orderSummary;
+    final businessName = (business?.businessName ?? '').trim();
+    final name = businessName.isEmpty ? 'Your Business' : businessName;
+    final currency = NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 0);
+    final scans = business?.totalScans ?? 0;
+    final todayScans = business?.todayScans ?? 0;
+    final orderEnabled = summary != null;
+    final businessType = business?.businessType.trim().toUpperCase() ?? 'OTHER';
+    final supportsOrders = const {'FOOD', 'HOTEL', 'RETAIL', 'ECOMMERCE', 'PERSONAL_BRAND'}.contains(businessType);
+    final orderRoute = businessType == 'HOTEL' ? '/hotel/orders' : '/orders';
+
+    return RefreshIndicator(
+      onRefresh: () => ref.read(dashboardNotifierProvider.notifier).refreshDashboard(),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        children: [
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1180),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('Good ${DateTime.now().hour < 12 ? 'morning' : DateTime.now().hour < 17 ? 'afternoon' : 'evening'} 👋',
+                              style: Theme.of(context).textTheme.labelLarge?.copyWith(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 4),
+                          Text(name, maxLines: 2, overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
+                          const SizedBox(height: 3),
+                          Text('Here is how your business is performing.',
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                        ]),
+                      ),
+                      const SizedBox(width: 10),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: (business?.active ?? true) ? const Color(0xFFE6F5EC) : Theme.of(context).colorScheme.errorContainer,
+                          borderRadius: BorderRadius.circular(30),
+                        ),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.circle, size: 8, color: (business?.active ?? true) ? const Color(0xFF16834A) : Theme.of(context).colorScheme.error),
+                          const SizedBox(width: 6),
+                          Text((business?.active ?? true) ? 'Active' : 'Inactive', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF17633B))),
+                        ]),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  _buildFinancialHero(context, summary, currency),
+                  const SizedBox(height: 14),
+                  LayoutBuilder(builder: (context, constraints) {
+                    final columns = constraints.maxWidth >= 760 ? 4 : 2;
+                    final metrics = <Widget>[
+                      if (supportsOrders) ...[
+                        _modernMetric(context, 'Total orders', orderEnabled ? '${summary.totalOrders}' : '—', Icons.shopping_bag_outlined, const Color(0xFFEAF4EF), const Color(0xFF176B46), onTap: () => context.push(orderRoute)),
+                        _modernMetric(context, 'Pending orders', orderEnabled ? '${summary.pendingOrders}' : '—', Icons.pending_actions_rounded, const Color(0xFFFFF3E4), const Color(0xFF9B611A), onTap: () => context.push(orderRoute)),
+                        _modernMetric(context, 'Completed', orderEnabled ? '${summary.completedOrders}' : '—', Icons.task_alt_rounded, const Color(0xFFF0ECFA), const Color(0xFF7051A4), onTap: () => context.push(orderRoute)),
+                      ],
+                      _modernMetric(context, 'QR visits', NumberFormat.compact().format(scans), Icons.qr_code_scanner_rounded, const Color(0xFFEAF0FC), const Color(0xFF315FAD), subtitle: '$todayScans today', onTap: () => context.push('/activity')),
+                      _modernMetric(context, 'Menu items', '${state.menuItemCount}', Icons.inventory_2_outlined, const Color(0xFFF1EFFA), const Color(0xFF67539A), onTap: () => context.push('/menu')),
+                    ];
+                    return GridView.count(
+                      crossAxisCount: columns,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      crossAxisSpacing: 10,
+                      mainAxisSpacing: 10,
+                      childAspectRatio: constraints.maxWidth >= 760 ? 1.75 : 1.45,
+                      children: metrics,
+                    );
+                  }),
+                  if (supportsOrders && !orderEnabled) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerLow, borderRadius: BorderRadius.circular(14)),
+                      child: Row(children: [
+                        Icon(Icons.info_outline_rounded, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                        const SizedBox(width: 9),
+                        Expanded(child: Text('Order financial summary is unavailable right now. Your QR and business activity are still shown. Pull down to retry.', style: Theme.of(context).textTheme.bodySmall)),
+                      ]),
+                    ),
+                  ],
+                  const SizedBox(height: 22),
+                  _buildModernQuickActions(context, business?.businessType ?? 'OTHER'),
+                  const SizedBox(height: 18),
+                  _buildScanOverview(context, state),
+                  const SizedBox(height: 18),
+                  _buildMainStats(context, state),
+                  const SizedBox(height: 18),
+                  _buildAiUsageCard(context, state),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFinancialHero(BuildContext context, OrderDashboardSummary? summary, NumberFormat currency) {
+    final available = summary != null;
+    final total = summary?.totalOrderAmount ?? 0.0;
+    final collected = summary?.collectedAmount ?? 0.0;
+    final pending = summary?.pendingAmount ?? 0.0;
+    final progress = total <= 0 ? 0.0 : (collected / total).clamp(0.0, 1.0).toDouble();
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF173B30), Color(0xFF245C48)]),
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [BoxShadow(color: const Color(0xFF173B30).withValues(alpha: .14), blurRadius: 22, offset: const Offset(0, 10))],
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Expanded(child: Text('TOTAL ORDER VALUE', style: TextStyle(color: Color(0xFFD1E5DA), fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.1))),
+          Icon(Icons.account_balance_wallet_outlined, color: Colors.white.withValues(alpha: .8)),
+        ]),
+        const SizedBox(height: 8),
+        Text(available ? currency.format(total) : 'Not available', style: const TextStyle(color: Colors.white, fontSize: 31, fontWeight: FontWeight.w900, letterSpacing: -.7)),
+        const SizedBox(height: 18),
+        Row(children: [
+          Expanded(child: _financialValue('Collected', available ? currency.format(collected) : '—', const Color(0xFF9FE0B8))),
+          const SizedBox(width: 12),
+          Expanded(child: _financialValue('Pending amount', available ? currency.format(pending) : '—', const Color(0xFFFFD18A))),
+        ]),
+        const SizedBox(height: 14),
+        ClipRRect(borderRadius: BorderRadius.circular(20), child: LinearProgressIndicator(value: available ? progress : 0, minHeight: 7, backgroundColor: Colors.white.withValues(alpha: .18), color: const Color(0xFF9FE0B8))),
+        const SizedBox(height: 7),
+        Text(available ? '${(progress * 100).round()}% collected' : 'Payment collection overview', style: const TextStyle(color: Color(0xFFD1E5DA), fontSize: 11, fontWeight: FontWeight.w600)),
+      ]),
+    );
+  }
+
+  Widget _financialValue(String label, String value, Color color) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Text(label, style: const TextStyle(color: Color(0xFFD1E5DA), fontSize: 11)),
+    const SizedBox(height: 4),
+    Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: color, fontSize: 17, fontWeight: FontWeight.w800)),
+  ]);
+
+  Widget _modernMetric(BuildContext context, String label, String value, IconData icon, Color background, Color foreground, {String? subtitle, VoidCallback? onTap}) {
+    return Material(
+      color: Theme.of(context).colorScheme.surface,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: .45))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+            Container(width: 34, height: 34, decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(11)), child: Icon(icon, color: foreground, size: 19)),
+            const SizedBox(height: 10),
+            Text(value, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900, color: foreground), maxLines: 1, overflow: TextOverflow.ellipsis),
+            const SizedBox(height: 2),
+            Text(label, style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
+            if (subtitle != null) Text(subtitle, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildModernQuickActions(BuildContext context, String businessType) {
+    final type = businessType.trim().toUpperCase();
+    final actions = <_ModernAction>[
+      _ModernAction('QR Codes', 'Create and manage QR', Icons.qr_code_2_rounded, '/qr'),
+      _ModernAction('Catalogue', 'Products and categories', Icons.inventory_2_rounded, '/menu'),
+      _ModernAction('Activity', 'Customer visits and scans', Icons.insights_rounded, '/activity'),
+      _ModernAction('Business', 'Profile and settings', Icons.storefront_rounded, '/business'),
+      _ModernAction('Subscription', 'Plan and usage', Icons.workspace_premium_rounded, '/subscription'),
+      _ModernAction('AI Import', 'Import catalogue with AI', Icons.auto_awesome_rounded, '/ai-import'),
+    ];
+    if (const {'FOOD', 'RETAIL', 'ECOMMERCE', 'PERSONAL_BRAND'}.contains(type)) {
+      actions.insert(0, _ModernAction('Orders', 'Manage and track orders', Icons.receipt_long_rounded, '/orders'));
+      actions.insert(3, _ModernAction('Payments', 'Payment preferences', Icons.payments_rounded, '/business/payment-settings'));
+    }
+    if (type == 'HOTEL') {
+      actions.insert(0, _ModernAction('Room service', 'Manage guest orders', Icons.room_service_rounded, '/hotel/orders'));
+      actions.insert(1, _ModernAction('Hotel', 'Rooms and operations', Icons.hotel_rounded, '/hotel'));
+      actions.insert(3, _ModernAction('Payments', 'Payment preferences', Icons.payments_rounded, '/business/payment-settings'));
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [Expanded(child: Text('Quick actions', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900))), Text('Open a workspace', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant))]),
+      const SizedBox(height: 12),
+      LayoutBuilder(builder: (context, constraints) {
+        final columns = constraints.maxWidth >= 900 ? 4 : constraints.maxWidth >= 560 ? 3 : 2;
+        return GridView.builder(
+          itemCount: actions.length,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: columns, crossAxisSpacing: 9, mainAxisSpacing: 9, childAspectRatio: constraints.maxWidth >= 560 ? 1.65 : 1.35),
+          itemBuilder: (context, index) {
+            final action = actions[index];
+            return Material(
+              color: Theme.of(context).colorScheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(16),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => context.push(action.route),
+                child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Icon(action.icon, color: Theme.of(context).colorScheme.primary, size: 22),
+                  const SizedBox(height: 9),
+                  Text(action.title, style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 2),
+                  Text(action.subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                ])),
+              ),
+            );
+          },
+        );
+      }),
+    ]);
   }
 
   // ============================================================

@@ -547,7 +547,19 @@ class _BusinessOnboardingScreenState
                         // BUSINESS TYPE
                         // ==================================================
 
-                        DropdownButtonFormField<
+                        if (widget.isEditMode)
+                          InputDecorator(
+                            decoration: const InputDecoration(
+                              labelText: 'Business type (locked)',
+                              border: OutlineInputBorder(),
+                            ),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: Text(_businessType?.displayName ?? 'Not available'),
+                            ),
+                          )
+                        else
+                          DropdownButtonFormField<
                             BusinessType>(
                           initialValue:
                           _businessType,

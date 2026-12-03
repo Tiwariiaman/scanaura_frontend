@@ -368,10 +368,29 @@ class MenuItemCard extends StatelessWidget {
               item.priceAvailable ? '₹${item.price.toStringAsFixed(2)}' : 'NA',
               style: const TextStyle(
                 fontSize: 17,
-                fontWeight:
-                FontWeight.w800,
+                fontWeight: FontWeight.w800,
               ),
             ),
+            if (item.hasDiscount) ...[
+              const SizedBox(width: 7),
+              Text(
+                '₹${item.originalPrice!.toStringAsFixed(2)}',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  decoration: TextDecoration.lineThrough,
+                ),
+              ),
+              const SizedBox(width: 5),
+              Text(
+                '${item.discountPercentage!.toStringAsFixed(0)}% OFF',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+              ),
+            ],
 
             if (showVegIndicator &&
                 MediaQuery.sizeOf(context)

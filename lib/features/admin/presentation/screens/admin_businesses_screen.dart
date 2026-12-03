@@ -535,17 +535,16 @@ class _AdminBusinessesScreenState
       BusinessSummaryResponse business,
       List<Map<String, dynamic>> plans,
       ) async {
-    final validPlans = plans
-        .where(
-          (plan) =>
-      plan['name'] is String &&
-          (plan['name'] as String).trim().isNotEmpty &&
-          !(plan['name'] as String)
-              .trim()
-              .toLowerCase()
-              .contains('trial'),
-    )
-        .toList();
+    final businessType = (business.businessType ?? 'OTHER').toUpperCase();
+    final validPlans = plans.where((plan) {
+      final name = plan['name'];
+      if (name is! String || name.trim().isEmpty || name.trim().toLowerCase().contains('trial')) return false;
+      final scope = (plan['businessTypeScope'] ?? '').toString().toUpperCase();
+      final isHotelPro = name.trim().toUpperCase() == 'HOTEL PRO';
+      if (businessType == 'HOTEL') return isHotelPro && scope == 'HOTEL';
+      if (isHotelPro) return false;
+      return scope.isEmpty || scope == 'ALL' || scope == businessType;
+    }).toList();
 
     if (validPlans.isEmpty) {
       return null;
@@ -554,7 +553,7 @@ class _AdminBusinessesScreenState
     String selectedPlanName =
     validPlans.first['name'] as String;
 
-    String selectedBillingCycle = 'MONTHLY';
+    String selectedBillingCycle = businessType == 'HOTEL' ? 'YEARLY' : 'MONTHLY';
 
     return showDialog<_GrantSubscriptionResult>(
       context: context,
@@ -587,6 +586,11 @@ class _AdminBusinessesScreenState
             _formatPlanPrice(
               selectedPlan?['yearlyPrice'],
             );
+
+            final hotelProPriceConfigured =
+                selectedPlanName.toUpperCase() != 'HOTEL PRO' ||
+                (selectedPlan?['yearlyPrice'] is num &&
+                    (selectedPlan?['yearlyPrice'] as num) > 0);
 
             return AlertDialog(
               title: const Text(
@@ -655,8 +659,10 @@ class _AdminBusinessesScreenState
                         }
 
                         setDialogState(() {
-                          selectedPlanName =
-                              value;
+                          selectedPlanName = value;
+                          if (value.toUpperCase() == 'HOTEL PRO') {
+                            selectedBillingCycle = 'YEARLY';
+                          }
                         });
                       },
                     ),
@@ -664,6 +670,7 @@ class _AdminBusinessesScreenState
                       height: 16,
                     ),
                     DropdownButtonFormField<String>(
+                      key: ValueKey('$selectedPlanName-$selectedBillingCycle'),
                       initialValue:
                       selectedBillingCycle,
                       decoration:
@@ -673,7 +680,7 @@ class _AdminBusinessesScreenState
                         border: OutlineInputBorder(),
                       ),
                       items: [
-                        DropdownMenuItem(
+                        if (selectedPlanName.toUpperCase() != 'HOTEL PRO') DropdownMenuItem(
                           value: 'MONTHLY',
                           child: Text(
                             monthlyPrice == '—'
@@ -681,7 +688,7 @@ class _AdminBusinessesScreenState
                                 : 'Monthly • $monthlyPrice',
                           ),
                         ),
-                        DropdownMenuItem(
+                        if (selectedPlanName.toUpperCase() != 'HOTEL PRO') DropdownMenuItem(
                           value: 'HALF_YEARLY',
                           child: Text(
                             halfYearlyPrice == '—'
@@ -709,6 +716,14 @@ class _AdminBusinessesScreenState
                         });
                       },
                     ),
+                    if (!hotelProPriceConfigured)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 8),
+                        child: Text(
+                          'Hotel Pro annual price must be configured before it can be granted.',
+                          style: TextStyle(color: Colors.orange),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -724,7 +739,7 @@ class _AdminBusinessesScreenState
                   ),
                 ),
                 FilledButton(
-                  onPressed: () {
+                  onPressed: hotelProPriceConfigured ? () {
                     Navigator.of(
                       dialogContext,
                     ).pop(
@@ -735,7 +750,7 @@ class _AdminBusinessesScreenState
                         selectedBillingCycle,
                       ),
                     );
-                  },
+                  } : null,
                   child: const Text(
                     'Grant Subscription',
                   ),
@@ -756,6 +771,7 @@ class _AdminBusinessesScreenState
     }
 
     if (value is num) {
+      if (value <= 0) return 'Not configured';
       return '₹${value.toStringAsFixed(0)}';
     }
 
@@ -765,6 +781,7 @@ class _AdminBusinessesScreenState
     if (parsed == null) {
       return '—';
     }
+    if (parsed <= 0) return 'Not configured';
 
     return '₹${parsed.toStringAsFixed(0)}';
   }

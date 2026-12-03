@@ -34,6 +34,7 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
   bool _callUpdating = false;
   bool _whatsappUpdating = false;
   bool _orderUpdating = false;
+  bool _orderingModeUpdating = false;
   bool _mapsUpdating = false;
   bool _galleryUpdating = false;
 
@@ -1348,10 +1349,12 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
                     ),
 
                     const SizedBox(height: 18),
-                    if (business.whatsappEnabled == true &&
-                        ['FOOD', 'HOTEL', 'RETAIL'].contains(
-                          business.businessType.toString().toUpperCase().replaceAll('BUSINESSTYPE.', ''),
-                        ))
+                    _buildOrderingModeSettings(context, business),
+
+                    const SizedBox(height: 18),
+                    if (['FOOD', 'HOTEL', 'RETAIL', 'ECOMMERCE', 'PERSONAL_BRAND'].contains(
+                      business.businessType.toString().toUpperCase().replaceAll('BUSINESSTYPE.', ''),
+                    ))
                       _buildWhatsAppOrderingSettings(context, business),
 
                     const SizedBox(
@@ -2430,8 +2433,139 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
     }
   }
 
+  Future<void> _setBusinessOrderingMode(String mode) async {
+    if (_orderingModeUpdating) return;
+    final business = _currentBusiness();
+    if (business == null) return;
+
+    final businessType = business.businessType.toString().toUpperCase().replaceAll('BUSINESSTYPE.', '');
+    final fullOrderingEligible = const {'FOOD', 'RETAIL', 'ECOMMERCE', 'PERSONAL_BRAND', 'HOTEL'}.contains(businessType);
+    if (mode == 'FULL_ORDERING' && !fullOrderingEligible) {
+      _showMessage('This business type uses its dedicated operations module or WhatsApp instead of product checkout.');
+      return;
+    }
+    if (mode == 'FULL_ORDERING' && business.fullOrderingAvailable != true) {
+      _showMessage('Full ScanAura ordering requires an eligible active subscription.');
+      return;
+    }
+    if (mode == 'WHATSAPP' &&
+        (_whatsappController.text.trim().isEmpty || !_isValidIndianPhone(_whatsappController.text.trim()))) {
+      _showMessage('Add a valid WhatsApp number before enabling WhatsApp ordering.');
+      setState(() => _showContactDetails = true);
+      return;
+    }
+
+    setState(() => _orderingModeUpdating = true);
+    try {
+      final success = await ref.read(businessNotifierProvider.notifier).updateOrderingMode(mode);
+      if (mounted) {
+        _showMessage(success
+            ? (mode == 'FULL_ORDERING' ? 'ScanAura ordering enabled.' : 'WhatsApp ordering enabled.')
+            : (ref.read(businessNotifierProvider).errorMessage ?? 'Unable to update ordering mode.'));
+      }
+    } finally {
+      if (mounted) setState(() => _orderingModeUpdating = false);
+    }
+  }
+
+  Widget _buildOrderingModeSettings(BuildContext context, dynamic business) {
+    final type = business.businessType.toString().toUpperCase().replaceAll('BUSINESSTYPE.', '');
+    if (type == 'HOTEL') return const SizedBox.shrink();
+    final currentMode = (business.orderingMode?.toString() ?? 'WHATSAPP').toUpperCase();
+    final businessType = business.businessType.toString().toUpperCase().replaceAll('BUSINESSTYPE.', '');
+    final fullEligible = const {'FOOD', 'RETAIL', 'ECOMMERCE', 'PERSONAL_BRAND'}.contains(businessType);
+    final fullAvailable = fullEligible && business.fullOrderingAvailable == true;
+    final whatsappTitle = businessType == 'OTHER' ? 'WhatsApp Inquiry / Ordering' : businessType == 'SERVICES' ? 'WhatsApp Enquiries' : 'Enable WhatsApp Ordering';
+    final whatsappSubtitle = businessType == 'OTHER' ? 'Customers contact your business directly on WhatsApp.' : businessType == 'SERVICES' ? 'Customers can ask questions on WhatsApp while appointments and queue remain separate.' : 'Customers send their selected items to WhatsApp.';
+    final theme = Theme.of(context);
+
+    Widget modeButton({required String mode, required String title, required String subtitle, required IconData icon, required bool available}) {
+      final selected = currentMode == mode;
+      return Expanded(
+        child: InkWell(
+          onTap: _orderingModeUpdating ? null : () => _setBusinessOrderingMode(mode),
+          borderRadius: BorderRadius.circular(16),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: selected ? theme.colorScheme.primaryContainer.withValues(alpha: .55) : theme.colorScheme.surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: selected ? theme.colorScheme.primary : theme.colorScheme.outlineVariant,
+                width: selected ? 1.6 : 1,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Icon(icon, color: selected ? theme.colorScheme.primary : theme.colorScheme.onSurfaceVariant),
+                  const Spacer(),
+                  if (selected) Icon(Icons.check_circle, color: theme.colorScheme.primary, size: 19),
+                  if (!available) Icon(Icons.lock_outline, color: theme.colorScheme.onSurfaceVariant, size: 18),
+                ]),
+                const SizedBox(height: 10),
+                Text(title, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 4),
+                Text(subtitle, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return _buildModernCard(
+      context,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildSectionHeader(
+            context,
+            title: 'Ordering Mode',
+            subtitle: 'Choose one way for customers to submit orders. Only one mode can be active.',
+            icon: Icons.shopping_bag_outlined,
+          ),
+          const SizedBox(height: 14),
+          if (_orderingModeUpdating) const LinearProgressIndicator(),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (fullEligible) ...[
+                modeButton(
+                  mode: 'FULL_ORDERING',
+                  title: 'Enable Ordering',
+                  subtitle: fullAvailable ? 'ScanAura cart, checkout and order tracking.' : 'Eligible subscription required.',
+                  icon: Icons.shopping_cart_outlined,
+                  available: fullAvailable,
+                ),
+                const SizedBox(width: 10),
+              ],
+              modeButton(
+                mode: 'WHATSAPP',
+                title: whatsappTitle,
+                subtitle: whatsappSubtitle,
+                icon: Icons.chat_outlined,
+                available: true,
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            currentMode == 'FULL_ORDERING'
+                ? 'Active: ScanAura full ordering'
+                : 'Active: WhatsApp ordering',
+            style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700, color: theme.colorScheme.primary),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildWhatsAppOrderingSettings(BuildContext context, dynamic business) {
     final type = business.businessType.toString().toUpperCase().replaceAll('BUSINESSTYPE.', '');
+    final bool isRetailOrBrand = const {'RETAIL', 'ECOMMERCE', 'PERSONAL_BRAND'}.contains(type);
     final List<(String, String, IconData, bool)> options = type == 'FOOD'
         ? [
       ('Dine-in', 'Customers can order at their table', Icons.restaurant_rounded, business.dineInEnabled == true),
@@ -2443,22 +2577,25 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
       ('Room service', 'Guests order directly to their room', Icons.bed_outlined, business.roomServiceEnabled == true),
       ('Self-service', 'Guests collect or order at the counter', Icons.room_service_outlined, business.selfServiceEnabled == true),
     ]
-        : [
+        : isRetailOrBrand
+        ? [
       ('Delivery', 'Deliver orders to customers', Icons.delivery_dining_rounded, business.deliveryEnabled == true),
       ('Pickup', 'Customers collect their orders', Icons.storefront_outlined, business.pickupEnabled == true),
-    ];
+    ]
+        : const [];
     final keys = type == 'FOOD'
         ? ['dineInEnabled', 'takeawayEnabled', 'deliveryEnabled']
         : type == 'HOTEL'
         ? ['roomServiceEnabled', 'selfServiceEnabled']
         : ['deliveryEnabled', 'pickupEnabled'];
+    if (options.isEmpty) return const SizedBox.shrink();
     return _buildModernCard(
       context,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         _buildSectionHeader(
           context,
-          title: 'WhatsApp ordering',
-          subtitle: 'Choose how customers can place orders. Changes save automatically.',
+          title: 'Order fulfilment options',
+          subtitle: 'Choose which collection or delivery methods customers can use.',
           icon: Icons.mark_chat_unread_rounded,
         ),
         const SizedBox(height: 12),

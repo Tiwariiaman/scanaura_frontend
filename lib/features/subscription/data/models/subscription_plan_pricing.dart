@@ -37,7 +37,16 @@ class SubscriptionPlanPricing {
     aiImportLimit: 5,
   );
 
-  static const List<SubscriptionPlanPricing> all = [basic, plus];
+  static const hotelPro = SubscriptionPlanPricing(
+    name: 'Hotel Pro',
+    description: 'Complete hotel booking, room management, guest operations and room-service ordering.',
+    monthlyPrice: '—',
+    halfYearlyPrice: '—',
+    yearlyPrice: '₹3,999',
+    aiImportLimit: 5,
+  );
+
+  static const List<SubscriptionPlanPricing> all = [basic, plus, hotelPro];
 
   static SubscriptionPlanPricing? find(String name) {
     final normalizedName = name.trim().toLowerCase();

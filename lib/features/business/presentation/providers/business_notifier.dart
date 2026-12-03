@@ -114,6 +114,28 @@ class BusinessNotifier extends Notifier<BusinessState> {
   }
 
   // ============================================================
+  // UPDATE ORDERING MODE
+  // ============================================================
+
+  Future<bool> updateOrderingMode(String orderingMode) async {
+    try {
+      final business = await _repository.updateOrderingMode(orderingMode);
+      state = state.copyWith(
+        status: BusinessStatus.success,
+        business: business,
+        clearError: true,
+      );
+      return true;
+    } catch (e) {
+      state = state.copyWith(
+        status: BusinessStatus.error,
+        errorMessage: _messageFromException(e),
+      );
+      return false;
+    }
+  }
+
+  // ============================================================
   // DELETE BUSINESS
   // ============================================================
 

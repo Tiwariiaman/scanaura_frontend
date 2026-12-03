@@ -14,7 +14,12 @@ class LandingResponse {
 
     // Menu / payment
     this.menuAvailable = false,
+    this.fullOrderingEnabled = false,
+    this.orderingMode = 'WHATSAPP',
+    this.serviceOperationsEnabled = false,
+    this.hotelOperationsEnabled = false,
     this.paymentEnabled = false,
+    this.paymentOptions = const [],
     this.loyaltyEnabled = false,
 
     // Google Review
@@ -83,7 +88,12 @@ class LandingResponse {
   // ============================================================
 
   final bool menuAvailable;
+  final bool fullOrderingEnabled;
+  final String orderingMode;
+  final bool serviceOperationsEnabled;
+  final bool hotelOperationsEnabled;
   final bool paymentEnabled;
+  final List<Map<String, dynamic>> paymentOptions;
   final bool loyaltyEnabled;
 
   // ============================================================
@@ -199,9 +209,17 @@ class LandingResponse {
 
       menuAvailable:
       json['menuAvailable'] == true,
+      fullOrderingEnabled: json['fullOrderingEnabled'] == true,
+      orderingMode: (json['orderingMode']?.toString() ?? 'WHATSAPP').toUpperCase(),
+      serviceOperationsEnabled: json['serviceOperationsEnabled'] == true,
+      hotelOperationsEnabled: json['hotelOperationsEnabled'] == true,
 
       paymentEnabled:
       json['paymentEnabled'] == true,
+      paymentOptions: (json['paymentOptions'] as List? ?? const [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList(growable: false),
 
       loyaltyEnabled:
       json['loyaltyEnabled'] == true,
@@ -351,7 +369,12 @@ class LandingResponse {
       // ----------------------------------------------------------
 
       'menuAvailable': menuAvailable,
+      'fullOrderingEnabled': fullOrderingEnabled,
+      'orderingMode': orderingMode,
+      'serviceOperationsEnabled': serviceOperationsEnabled,
+      'hotelOperationsEnabled': hotelOperationsEnabled,
       'paymentEnabled': paymentEnabled,
+      'paymentOptions': paymentOptions,
       'loyaltyEnabled': loyaltyEnabled,
 
       // ----------------------------------------------------------

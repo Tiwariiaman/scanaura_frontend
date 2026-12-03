@@ -6,6 +6,8 @@ import '../../../business/data/models/business_dashboard_response.dart';
 import '../../../menu/data/menu_repository.dart';
 import '../../../qr/data/qr_repository.dart';
 import '../../../subscription/data/subscription_repository.dart';
+import '../../../ordering/data/order_repository.dart';
+import '../../../ordering/data/order_dashboard_summary.dart';
 import 'dashboard_state.dart';
 
 final dashboardNotifierProvider =
@@ -22,6 +24,7 @@ class DashboardNotifier
   late final SubscriptionRepository
   _subscriptionRepository;
   late final BusinessRepository _businessRepository;
+  late final OrderRepository _orderRepository;
 
   @override
   DashboardState build() {
@@ -38,6 +41,8 @@ class DashboardNotifier
 
     _businessRepository =
         ref.read(businessRepositoryProvider);
+
+    _orderRepository = ref.read(orderRepositoryProvider);
 
     return const DashboardState();
   }
@@ -72,6 +77,16 @@ class DashboardNotifier
       final businessDashboard =
       results[4] as BusinessDashboardResponse;
 
+      // Order financials are an optional dashboard enhancement. A plan-level
+      // 403 or a temporarily unavailable order endpoint must never break the
+      // existing business/QR dashboard. Services deliberately keep the legacy
+      // dashboard and do not request order analytics.
+      final businessType = businessDashboard.businessType.trim().toUpperCase();
+      final supportsOrderDashboard = const {'FOOD', 'HOTEL', 'RETAIL', 'ECOMMERCE', 'PERSONAL_BRAND'}.contains(businessType);
+      final orderSummary = supportsOrderDashboard
+          ? await _loadOptionalOrderSummary()
+          : null;
+
       state = state.copyWith(
         status: DashboardStatus.success,
 
@@ -96,6 +111,8 @@ class DashboardNotifier
         businessDashboard:
         businessDashboard,
 
+        orderSummary: orderSummary,
+        clearOrderSummary: orderSummary == null,
         clearError: true,
       );
     } catch (e) {
@@ -105,6 +122,16 @@ class DashboardNotifier
         errorMessage:
         _messageFromException(e),
       );
+    }
+  }
+
+
+  Future<OrderDashboardSummary?> _loadOptionalOrderSummary() async {
+    try {
+      return await _orderRepository.dashboard();
+    } catch (_) {
+      // Financial analytics are not allowed to take the whole dashboard down.
+      return null;
     }
   }
 

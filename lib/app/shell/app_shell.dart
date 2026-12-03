@@ -3,10 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../core/providers/app_providers.dart';
+
 import '../../features/auth/presentation/providers/auth_notifier.dart';
 import '../../features/business/presentation/providers/business_notifier.dart';
 import '../../features/business/presentation/providers/business_state.dart';
+import '../../features/business/presentation/business_feature_policy.dart';
+import '../../features/business/data/models/business_response.dart';
+import '../../features/subscription/presentation/providers/subscription_notifier.dart';
+import '../../features/subscription/presentation/providers/subscription_state.dart';
 import '../theme/app_colors.dart';
 
 class AppShell extends ConsumerStatefulWidget {
@@ -27,44 +31,32 @@ class _AppShellState extends ConsumerState<AppShell> {
   // DESKTOP / TABLET NAVIGATION
   // ============================================================
 
-  static const List<_NavigationItem> _items = [
-    _NavigationItem(
-      label: 'Dashboard',
-      icon: Icons.dashboard_outlined,
-      selectedIcon: Icons.dashboard_rounded,
-      route: '/dashboard',
-    ),
-    _NavigationItem(
-      label: 'Business',
-      icon: Icons.storefront_outlined,
-      selectedIcon: Icons.storefront_rounded,
-      route: '/business',
-    ),
-    _NavigationItem(
-      label: 'Items',
-      icon: Icons.inventory_2_outlined,
-      selectedIcon: Icons.inventory_2_rounded,
-      route: '/menu',
-    ),
-    _NavigationItem(
-      label: 'Activity',
-      icon: Icons.auto_awesome_outlined,
-      selectedIcon: Icons.auto_awesome_rounded,
-      route: '/activity',
-    ),
-    _NavigationItem(
-      label: 'QR',
-      icon: Icons.qr_code_2_outlined,
-      selectedIcon: Icons.qr_code_2_rounded,
-      route: '/qr',
-    ),
-    _NavigationItem(
-      label: 'Subscription',
-      icon: Icons.credit_card_outlined,
-      selectedIcon: Icons.credit_card_rounded,
-      route: '/subscription',
-    ),
-  ];
+  List<_NavigationItem> _itemsFor(BusinessResponse? business) {
+    final type = BusinessFeaturePolicy.normalizeType(business?.businessType);
+    final items = <_NavigationItem>[
+      const _NavigationItem(label: 'Dashboard', icon: Icons.dashboard_outlined, selectedIcon: Icons.dashboard_rounded, route: '/dashboard'),
+      const _NavigationItem(label: 'Business', icon: Icons.storefront_outlined, selectedIcon: Icons.storefront_rounded, route: '/business'),
+      const _NavigationItem(label: 'Catalogue', icon: Icons.inventory_2_outlined, selectedIcon: Icons.inventory_2_rounded, route: '/menu'),
+    ];
+    if (BusinessFeaturePolicy.supportsOrders(business)) {
+      items.add(const _NavigationItem(label: 'Orders', icon: Icons.receipt_long_outlined, selectedIcon: Icons.receipt_long, route: '/orders'));
+    }
+    if (BusinessFeaturePolicy.isServices(business)) {
+      items.add(const _NavigationItem(label: 'Appointments', icon: Icons.calendar_month_outlined, selectedIcon: Icons.calendar_month, route: '/appointments'));
+      items.add(const _NavigationItem(label: 'Queue', icon: Icons.groups_outlined, selectedIcon: Icons.groups, route: '/queue'));
+    }
+    if (BusinessFeaturePolicy.isHotel(business)) {
+      items.add(const _NavigationItem(label: 'Hotel', icon: Icons.hotel_outlined, selectedIcon: Icons.hotel, route: '/hotel'));
+      items.add(const _NavigationItem(label: 'Rooms', icon: Icons.meeting_room_outlined, selectedIcon: Icons.meeting_room, route: '/hotel/rooms'));
+      items.add(const _NavigationItem(label: 'Room service orders', icon: Icons.room_service_outlined, selectedIcon: Icons.room_service, route: '/hotel/orders'));
+    }
+    if (type != 'HOTEL') {
+      items.add(const _NavigationItem(label: 'Activity', icon: Icons.auto_awesome_outlined, selectedIcon: Icons.auto_awesome_rounded, route: '/activity'));
+    }
+    items.add(const _NavigationItem(label: 'QR', icon: Icons.qr_code_2_outlined, selectedIcon: Icons.qr_code_2_rounded, route: '/qr'));
+    items.add(const _NavigationItem(label: 'Subscription', icon: Icons.credit_card_outlined, selectedIcon: Icons.credit_card_rounded, route: '/subscription'));
+    return items;
+  }
 
   @override
   void initState() {
@@ -81,6 +73,10 @@ class _AppShellState extends ConsumerState<AppShell> {
           businessNotifierProvider.notifier,
         )
             .loadMyBusiness();
+      }
+      final subscriptionState = ref.read(subscriptionNotifierProvider);
+      if (subscriptionState.status == SubscriptionStatusState.initial) {
+        ref.read(subscriptionNotifierProvider.notifier).loadSubscription();
       }
     });
   }
@@ -105,20 +101,26 @@ class _AppShellState extends ConsumerState<AppShell> {
   // SELECTED NAVIGATION
   // ============================================================
 
-  int _selectedIndex(String location) {
-    final index = _items.indexWhere(
-          (item) => location.startsWith(item.route),
-    );
-
-    return index == -1 ? 0 : index;
+  int _selectedIndex(String location, List<_NavigationItem> items) {
+    var selected = -1;
+    var longestMatch = -1;
+    for (var i = 0; i < items.length; i++) {
+      final route = items[i].route;
+      if (location.startsWith(route) && route.length > longestMatch) {
+        selected = i;
+        longestMatch = route.length;
+      }
+    }
+    return selected == -1 ? 0 : selected;
   }
 
   void _navigate(
       BuildContext context,
       int index,
+      List<_NavigationItem> items,
       ) {
     context.go(
-      _items[index].route,
+      items[index].route,
     );
   }
 
@@ -216,9 +218,6 @@ class _AppShellState extends ConsumerState<AppShell> {
     final authState = ref.watch(authNotifierProvider);
     final supportSessionActive = authState.isSupportSession;
 
-    final selectedIndex =
-    _selectedIndex(location);
-
     final businessState =
     ref.watch(
       businessNotifierProvider,
@@ -226,6 +225,8 @@ class _AppShellState extends ConsumerState<AppShell> {
 
     final business =
         businessState.business;
+    final navigationItems = _itemsFor(business);
+    final selectedIndex = _selectedIndex(location, navigationItems);
     final businessName =
     business?.businessName.trim().isNotEmpty == true
         ? business!.businessName.trim()
@@ -275,6 +276,7 @@ class _AppShellState extends ConsumerState<AppShell> {
             // FloatingActionButtonLocation.endFloat,
 
             bottomNavigationBar: _MobileNavigation(
+              items: navigationItems,
               selectedIndex: selectedIndex,
               onSelected: (route) {
                 context.go(route);
@@ -293,7 +295,7 @@ class _AppShellState extends ConsumerState<AppShell> {
             body: Row(
               children: [
                 _TabletNavigation(
-                  items: _items,
+                  items: navigationItems,
                   selectedIndex:
                   selectedIndex,
                   logoUrl:
@@ -303,6 +305,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                     _navigate(
                       context,
                       index,
+                      navigationItems,
                     );
                   },
                 ),
@@ -370,7 +373,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           body: Row(
             children: [
               _DesktopNavigation(
-                items: _items,
+                items: navigationItems,
                 selectedIndex:
                 selectedIndex,
                 logoUrl:
@@ -382,6 +385,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                   _navigate(
                     context,
                     index,
+                    navigationItems,
                   );
                 },
                 onLogout:
@@ -1140,122 +1144,46 @@ class _MobileHeader
 // ============================================================
 
 class _MobileNavigation extends StatelessWidget {
-  const _MobileNavigation({
-    required this.selectedIndex,
-    required this.onSelected,
-  });
-
+  const _MobileNavigation({required this.items, required this.selectedIndex, required this.onSelected});
+  final List<_NavigationItem> items;
   final int selectedIndex;
   final ValueChanged<String> onSelected;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-
     return SafeArea(
       top: false,
       child: Container(
         height: 72,
         decoration: BoxDecoration(
           color: colors.surface,
-          border: Border(
-            top: BorderSide(
-              color: colors.outlineVariant.withValues(
-                alpha: 0.55,
-              ),
-            ),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(
-                alpha: 0.06,
-              ),
-              blurRadius: 20,
-              offset: const Offset(0, -6),
-            ),
-          ],
+          border: Border(top: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.55))),
         ),
-        child: Row(
-          children: [
-            Expanded(
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          itemCount: items.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 4),
+          itemBuilder: (context, index) {
+            final item = items[index];
+            final selected = index == selectedIndex;
+            return SizedBox(
+              width: 76,
               child: _MobileNavItem(
-                icon: Icons.home_outlined,
-                selectedIcon: Icons.home_rounded,
-                label: 'Home',
-                selected: selectedIndex == 0,
-                onTap: () {
-                  onSelected('/dashboard');
-                },
+                icon: item.icon, selectedIcon: item.selectedIcon, label: item.label, selected: selected,
+                onTap: () => onSelected(item.route),
               ),
-            ),
-
-            Expanded(
-              child: _MobileNavItem(
-                icon: Icons.storefront_outlined,
-                selectedIcon: Icons.storefront_rounded,
-                label: 'Business',
-                selected: selectedIndex == 1,
-                onTap: () {
-                  onSelected('/business');
-                },
-              ),
-            ),
-
-            Expanded(
-              child: _MobileNavItem(
-                icon: Icons.inventory_2_outlined,
-                selectedIcon: Icons.inventory_2_rounded,
-                label: 'Items',
-                selected: selectedIndex == 2,
-                onTap: () {
-                  onSelected('/menu');
-                },
-              ),
-            ),
-
-            Expanded(
-              child: _MobileNavItem(
-                icon: Icons.auto_awesome_outlined,
-                selectedIcon: Icons.auto_awesome_rounded,
-                label: 'Activity',
-                selected: selectedIndex == 3,
-                onTap: () {
-                  onSelected('/activity');
-                },
-              ),
-            ),
-
-            Expanded(
-              child: _MobileNavItem(
-                icon: Icons.qr_code_2_outlined,
-                selectedIcon: Icons.qr_code_2_rounded,
-                label: 'QR',
-                selected: selectedIndex == 4,
-                onTap: () {
-                  onSelected('/qr');
-                },
-              ),
-            ),
-          ],
+            );
+          },
         ),
       ),
     );
   }
 }
-// ============================================================
-// MOBILE NAV ITEM
-// ============================================================
 
-class _MobileNavItem
-    extends StatelessWidget {
-  const _MobileNavItem({
-    required this.icon,
-    required this.selectedIcon,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
+class _MobileNavItem extends StatelessWidget {
+  const _MobileNavItem({required this.icon, required this.selectedIcon, required this.label, required this.selected, required this.onTap});
   final IconData icon;
   final IconData selectedIcon;
   final String label;
@@ -1264,144 +1192,19 @@ class _MobileNavItem
 
   @override
   Widget build(BuildContext context) {
-    final colors =
-        Theme.of(context).colorScheme;
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        child: SizedBox(
-          height: 68,
-          child: Column(
-            mainAxisAlignment:
-            MainAxisAlignment.center,
-            children: [
-              AnimatedContainer(
-                duration:
-                const Duration(
-                  milliseconds: 160,
-                ),
-                width: 42,
-                height: 30,
-                decoration:
-                BoxDecoration(
-                  color: selected
-                      ? colors
-                      .primaryContainer
-                      : Colors.transparent,
-                  borderRadius:
-                  BorderRadius.circular(
-                    15,
-                  ),
-                ),
-                child: Icon(
-                  selected
-                      ? selectedIcon
-                      : icon,
-                  size: 21,
-                  color: selected
-                      ? colors.primary
-                      : colors
-                      .onSurfaceVariant,
-                ),
-              ),
-
-              const SizedBox(
-                height: 2,
-              ),
-
-              Text(
-                label,
-                maxLines: 1,
-                overflow:
-                TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: selected
-                      ? FontWeight.w800
-                      : FontWeight.w600,
-                  color: selected
-                      ? colors.primary
-                      : colors
-                      .onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ============================================================
-// BUSINESS AVATAR
-// ============================================================
-
-class _BusinessAvatar
-    extends StatelessWidget {
-  const _BusinessAvatar({
-    required this.logoUrl,
-    required this.size,
-  });
-
-  final String? logoUrl;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final hasLogo =
-        logoUrl != null &&
-            logoUrl!.trim().isNotEmpty;
-
-    if (hasLogo) {
-      return SizedBox(
-        width: size,
-        height: size,
-        child: ClipRRect(
-          borderRadius:
-          BorderRadius.circular(
-            size * 0.22,
-          ),
-          child: Image.network(
-            logoUrl!,
-            width: size,
-            height: size,
-            fit: BoxFit.cover,
-            errorBuilder: (
-                context,
-                error,
-                stackTrace,
-                ) {
-              return Container(
-                width: size,
-                height: size,
-                alignment:
-                Alignment.center,
-                child: Icon(
-                  Icons
-                      .storefront_rounded,
-                  size:
-                  size * 0.55,
-                  color:
-                  AppColors.primary,
-                ),
-              );
-            },
-          ),
-        ),
-      );
-    }
-
-    return SizedBox(
-      width: size,
-      height: size,
-      child: Center(
-        child: Icon(
-          Icons.storefront_rounded,
-          size: size * 0.55,
-          color: AppColors.primary,
+    final colors = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 3),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(selected ? selectedIcon : icon, size: 22, color: selected ? colors.primary : colors.onSurfaceVariant),
+            const SizedBox(height: 3),
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: selected ? colors.primary : colors.onSurfaceVariant, fontWeight: selected ? FontWeight.w700 : FontWeight.w500)),
+          ],
         ),
       ),
     );
@@ -1425,6 +1228,49 @@ class _NavigationItem {
   final IconData selectedIcon;
   final String route;
 }
+
+
+class _BusinessAvatar extends StatelessWidget {
+  const _BusinessAvatar({
+    required this.logoUrl,
+    required this.size,
+  });
+
+  final String? logoUrl;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = logoUrl?.trim();
+
+    return CircleAvatar(
+      radius: size / 2,
+      backgroundColor: AppColors.primaryLight,
+      child: url == null || url.isEmpty
+          ? Icon(
+        Icons.storefront_rounded,
+        size: size * 0.55,
+        color: AppColors.primary,
+      )
+          : ClipOval(
+        child: Image.network(
+          url,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) {
+            return Icon(
+              Icons.storefront_rounded,
+              size: size * 0.55,
+              color: AppColors.primary,
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
 
 // class _MobileSupportButton extends StatelessWidget {
 //   const _MobileSupportButton({

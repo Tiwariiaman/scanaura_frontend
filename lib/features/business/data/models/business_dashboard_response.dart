@@ -1,6 +1,7 @@
 class BusinessDashboardResponse {
   const BusinessDashboardResponse({
     required this.businessId,
+    required this.businessType,
     required this.businessName,
     required this.ownerName,
     required this.email,
@@ -16,6 +17,7 @@ class BusinessDashboardResponse {
   });
 
   final String businessId;
+  final String businessType;
   final String businessName;
   final String ownerName;
   final String email;
@@ -35,6 +37,9 @@ class BusinessDashboardResponse {
     return BusinessDashboardResponse(
       businessId:
       json['businessId']?.toString() ?? '',
+
+      businessType:
+      json['businessType']?.toString() ?? 'OTHER',
 
       businessName:
       json['businessName']?.toString() ?? '',

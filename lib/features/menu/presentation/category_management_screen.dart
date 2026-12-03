@@ -172,6 +172,7 @@ class _CategoryManagementScreenState
                 category.id,
                 category.displayOrder,
                 itemCount,
+                category.active,
               );
             },
           );
@@ -190,6 +191,7 @@ class _CategoryManagementScreenState
       String categoryId,
       int displayOrder,
       int itemCount,
+      bool active,
       ) {
     final width =
         MediaQuery.sizeOf(context).width;
@@ -211,6 +213,7 @@ class _CategoryManagementScreenState
           categoryId,
           displayOrder,
           itemCount,
+          active,
         )
             : _buildWideCategoryCard(
           context,
@@ -218,6 +221,7 @@ class _CategoryManagementScreenState
           categoryId,
           displayOrder,
           itemCount,
+          active,
         ),
       ),
     );
@@ -233,6 +237,7 @@ class _CategoryManagementScreenState
       String categoryId,
       int displayOrder,
       int itemCount,
+      bool active,
       ) {
     return Row(
       children: [
@@ -284,6 +289,7 @@ class _CategoryManagementScreenState
           categoryId,
           categoryName,
           displayOrder,
+          active,
         ),
       ],
     );
@@ -299,6 +305,7 @@ class _CategoryManagementScreenState
       String categoryId,
       int displayOrder,
       int itemCount,
+      bool active,
       ) {
     return Row(
       crossAxisAlignment:
@@ -356,6 +363,20 @@ class _CategoryManagementScreenState
           width: 4,
         ),
 
+        IconButton(
+          tooltip: active ? 'Deactivate category' : 'Activate category',
+          onPressed: () async {
+            await ref.read(menuNotifierProvider.notifier).updateCategory(
+              categoryId,
+              CategoryRequest(
+                name: categoryName,
+                displayOrder: displayOrder,
+                active: !active,
+              ),
+            );
+          },
+          icon: Icon(active ? Icons.toggle_on_outlined : Icons.toggle_off_outlined),
+        ),
         PopupMenuButton<String>(
           tooltip: 'More options',
           onSelected: (value) {
@@ -367,6 +388,7 @@ class _CategoryManagementScreenState
                 categoryName,
                 currentDisplayOrder:
                 displayOrder,
+                currentActive: active,
               );
             } else if (value ==
                 'delete') {
@@ -423,11 +445,27 @@ class _CategoryManagementScreenState
       String categoryId,
       String categoryName,
       int displayOrder,
+      bool active,
       ) {
     return Row(
       mainAxisSize:
       MainAxisSize.min,
       children: [
+        IconButton(
+          tooltip: active ? 'Deactivate category' : 'Activate category',
+          onPressed: () async {
+            final notifier = ref.read(menuNotifierProvider.notifier);
+            await notifier.updateCategory(
+              categoryId,
+              CategoryRequest(
+                name: categoryName,
+                displayOrder: displayOrder,
+                active: !active,
+              ),
+            );
+          },
+          icon: Icon(active ? Icons.toggle_on_outlined : Icons.toggle_off_outlined),
+        ),
         IconButton(
           tooltip: 'Edit',
           onPressed: () {
@@ -438,6 +476,7 @@ class _CategoryManagementScreenState
               categoryName,
               currentDisplayOrder:
               displayOrder,
+              currentActive: active,
             );
           },
           icon: const Icon(
@@ -555,6 +594,7 @@ class _CategoryManagementScreenState
     String? categoryId,
     String? currentName,
     int? currentDisplayOrder,
+    bool? currentActive,
   }) async {
     final nameController =
     TextEditingController(
@@ -728,6 +768,7 @@ class _CategoryManagementScreenState
                       name: name,
                       displayOrder:
                       order,
+                      active: currentActive ?? true,
                     ),
                   );
                 } else {

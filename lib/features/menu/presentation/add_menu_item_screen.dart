@@ -35,13 +35,15 @@ class _AddMenuItemScreenState
 
   late final TextEditingController _nameController;
   late final TextEditingController _descriptionController;
-  late final TextEditingController _priceController;
+  late final TextEditingController _originalPriceController;
+  late final TextEditingController _offerPriceController;
   late final TextEditingController _displayOrderController;
 
   String? _categoryId;
 
   bool _veg = true;
   bool _available = true;
+  bool _active = true;
   bool _bestSeller = false;
   bool _recommended = false;
 
@@ -50,6 +52,9 @@ class _AddMenuItemScreenState
 
   bool _imageRemoved = false;
   bool _isUploadingImage = false;
+  final List<TextEditingController> _variantNameControllers = [];
+  final List<TextEditingController> _variantPriceControllers = [];
+  final List<TextEditingController> _variantOfferControllers = [];
 
   @override
   void initState() {
@@ -65,8 +70,11 @@ class _AddMenuItemScreenState
       text: item?.description ?? '',
     );
 
-    _priceController = TextEditingController(
-      text: item?.priceAvailable == true ? item!.price.toString() : '',
+    _originalPriceController = TextEditingController(
+      text: item?.originalPrice?.toString() ?? '',
+    );
+    _offerPriceController = TextEditingController(
+      text: item?.offerPrice?.toString() ?? '',
     );
 
     _displayOrderController = TextEditingController(
@@ -77,18 +85,28 @@ class _AddMenuItemScreenState
 
     _veg = item?.veg ?? true;
     _available = item?.available ?? true;
+    _active = item?.active ?? true;
     _bestSeller = item?.bestSeller ?? false;
     _recommended = item?.recommended ?? false;
 
     _imageUrl = item?.imageUrl;
+    for (final variant in item?.variants ?? const <Map<String, dynamic>>[]) {
+      _variantNameControllers.add(TextEditingController(text: variant['name']?.toString() ?? ''));
+      _variantPriceControllers.add(TextEditingController(text: (variant['originalPrice'] ?? variant['price'])?.toString() ?? ''));
+      _variantOfferControllers.add(TextEditingController(text: variant['offerPrice']?.toString() ?? ''));
+    }
   }
 
   @override
   void dispose() {
     _nameController.dispose();
     _descriptionController.dispose();
-    _priceController.dispose();
+    _originalPriceController.dispose();
+    _offerPriceController.dispose();
     _displayOrderController.dispose();
+    for (final controller in _variantNameControllers) { controller.dispose(); }
+    for (final controller in _variantPriceControllers) { controller.dispose(); }
+    for (final controller in _variantOfferControllers) { controller.dispose(); }
 
     super.dispose();
   }
@@ -381,7 +399,7 @@ class _AddMenuItemScreenState
                                   500) {
                                 return Column(
                                   children: [
-                                    _priceField(),
+                                    _priceFields(),
                                     const SizedBox(
                                       height: 16,
                                     ),
@@ -397,7 +415,7 @@ class _AddMenuItemScreenState
                                 children: [
                                   Expanded(
                                     child:
-                                    _priceField(),
+                                    _priceFields(),
                                   ),
                                   const SizedBox(
                                     width: 16,
@@ -420,6 +438,26 @@ class _AddMenuItemScreenState
                           // CATEGORY
                           // ==================================================
 
+                          _sectionTitle(context, 'Sizes / Varieties'),
+                          const SizedBox(height: 6),
+                          Text('Add options such as Half / Full, Regular / Large, or S / M / L. Each option has its own price.', style: Theme.of(context).textTheme.bodySmall),
+                          const SizedBox(height: 10),
+                          ...List.generate(_variantNameControllers.length, (index) => Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Row(children: [
+                              Expanded(child: TextFormField(controller: _variantNameControllers[index], decoration: const InputDecoration(labelText: 'Option name', hintText: 'Half / Large'))),
+                              const SizedBox(width: 8),
+                              SizedBox(width: 120, child: TextFormField(controller: _variantPriceControllers[index], keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Price', prefixText: '₹'))),
+                              const SizedBox(width: 8),
+                              SizedBox(width: 120, child: TextFormField(controller: _variantOfferControllers[index], keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Offer', prefixText: '₹'))),
+                              IconButton(tooltip: 'Remove option', onPressed: () => setState(() { _variantNameControllers.removeAt(index).dispose(); _variantPriceControllers.removeAt(index).dispose(); _variantOfferControllers.removeAt(index).dispose(); }), icon: const Icon(Icons.delete_outline)),
+                            ]),
+                          )),
+                          OutlinedButton.icon(
+                            onPressed: () => setState(() { _variantNameControllers.add(TextEditingController()); _variantPriceControllers.add(TextEditingController()); _variantOfferControllers.add(TextEditingController()); }),
+                            icon: const Icon(Icons.add), label: const Text('Add size / variety'),
+                          ),
+                          const SizedBox(height: 20),
                           _buildCategoryDropdown(
                             state,
                           ),
@@ -486,6 +524,22 @@ class _AddMenuItemScreenState
                               setState(() {
                                 _available = value;
                               });
+                            },
+                          ),
+
+                          // --------------------------------------------------
+                          // ACTIVE STATUS
+                          // --------------------------------------------------
+
+                          _buildOptionCard(
+                            context,
+                            icon: Icons.toggle_on_outlined,
+                            title: 'Active',
+                            subtitle: 'Turn off to disable this product in the business catalogue.',
+                            value: _active,
+                            activeColor: Theme.of(context).colorScheme.primary,
+                            onChanged: (value) {
+                              setState(() => _active = value);
                             },
                           ),
 
@@ -1218,43 +1272,68 @@ class _AddMenuItemScreenState
   // PRICE FIELD
   // ============================================================
 
-  Widget _priceField() {
-    return TextFormField(
-      controller:
-      _priceController,
-      keyboardType:
-      const TextInputType.numberWithOptions(
-        decimal: true,
-      ),
-      textInputAction:
-      TextInputAction.next,
-      decoration:
-      const InputDecoration(
-        labelText: 'Price (optional)',
-        hintText: 'Leave blank if unknown',
-        prefixText: '₹ ',
-        prefixIcon:
-        Icon(
-          Icons
-              .currency_rupee_outlined,
+  Widget _priceFields() {
+    Widget field({required TextEditingController controller, required String label, required String hint, required bool isOffer}) {
+      return TextFormField(
+        controller: controller,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        textInputAction: TextInputAction.next,
+        decoration: InputDecoration(
+          labelText: label,
+          hintText: hint,
+          prefixText: '₹ ',
+          prefixIcon: const Icon(Icons.currency_rupee_outlined),
         ),
-      ),
-      validator: (value) {
-        final price =
-        double.tryParse(
-          value?.trim() ?? '',
-        );
-
-        if ((value ?? '').trim().isEmpty) {
+        validator: (value) {
+          final raw = (value ?? '').trim();
+          if (raw.isEmpty) {
+            if (isOffer && _originalPriceController.text.trim().isNotEmpty) return null;
+            if (!isOffer && _offerPriceController.text.trim().isNotEmpty) {
+              return 'Original price is required for an offer';
+            }
+            return null;
+          }
+          final parsed = double.tryParse(raw);
+          if (parsed == null || parsed <= 0) return 'Enter a valid price greater than zero';
+          if (isOffer) {
+            final original = double.tryParse(_originalPriceController.text.trim());
+            if (original == null) return 'Enter original price first';
+            if (parsed > original) return 'Offer price cannot exceed original price';
+          }
           return null;
-        }
+        },
+      );
+    }
 
-        if (price == null || price <= 0) {
-          return 'Enter a valid price or leave it blank';
-        }
-
-        return null;
-      },
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth < 420) {
+              return Column(
+                children: [
+                  field(controller: _originalPriceController, label: 'Original price (optional)', hint: 'e.g. 500', isOffer: false),
+                  const SizedBox(height: 12),
+                  field(controller: _offerPriceController, label: 'Offer price (optional)', hint: 'e.g. 399', isOffer: true),
+                ],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: field(controller: _originalPriceController, label: 'Original price (optional)', hint: 'e.g. 500', isOffer: false)),
+                const SizedBox(width: 12),
+                Expanded(child: field(controller: _offerPriceController, label: 'Offer price (optional)', hint: 'e.g. 399', isOffer: true)),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Leave both blank if the price is not available. Offer price must not exceed original price.',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
+      ],
     );
   }
 
@@ -1436,15 +1515,9 @@ class _AddMenuItemScreenState
       return;
     }
 
-    final price =
-    double.tryParse(
-      _priceController.text.trim(),
-    );
-
-    if (_priceController.text.trim().isNotEmpty &&
-        (price == null || price <= 0)) {
-      return;
-    }
+    final originalPrice = double.tryParse(_originalPriceController.text.trim());
+    final offerPrice = double.tryParse(_offerPriceController.text.trim());
+    final effectivePrice = offerPrice ?? originalPrice;
 
     final displayOrder =
         int.tryParse(
@@ -1475,15 +1548,30 @@ class _AddMenuItemScreenState
       _descriptionController
           .text
           .trim(),
-      price: _priceController.text.trim().isEmpty ? null : price,
+      price: effectivePrice,
+      originalPrice: originalPrice,
+      offerPrice: offerPrice,
       imageUrl: imageUrl,
       veg: showVegOption
           ? _veg
           : true,
       available: _available,
+      active: _active,
       bestSeller: _bestSeller,
       recommended: _recommended,
       displayOrder: displayOrder,
+      variants: List.generate(_variantNameControllers.length, (index) {
+        final original = double.tryParse(_variantPriceControllers[index].text.trim()) ?? 0;
+        final offer = double.tryParse(_variantOfferControllers[index].text.trim());
+        return <String, dynamic>{
+          'name': _variantNameControllers[index].text.trim(),
+          'originalPrice': original,
+          'offerPrice': offer,
+          'price': offer ?? original,
+          'active': true,
+          'displayOrder': index,
+        };
+      }).where((variant) => (variant['name'] as String).isNotEmpty && (variant['originalPrice'] as double) > 0).toList(),
     );
 
     final notifier =

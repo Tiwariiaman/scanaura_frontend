@@ -42,6 +42,16 @@ class _SubscriptionRequestScreenState
   String? _uploadedScreenshotUrl;
 
   @override
+  void initState() {
+    super.initState();
+    if (widget.planName.trim().toUpperCase() == 'HOTEL PRO') {
+      _billingCycle = 'YEARLY';
+    }
+  }
+
+  bool get _hotelPro => widget.planName.trim().toUpperCase() == 'HOTEL PRO';
+
+  @override
   void dispose() {
     _transactionController.dispose();
     super.dispose();
@@ -458,27 +468,14 @@ class _SubscriptionRequestScreenState
                             ),
                           ),
                           isExpanded: true,
-                          items: const [
-                            DropdownMenuItem(
-                              value: 'MONTHLY',
-                              child: Text(
-                                'Monthly',
-                              ),
-                            ),
-                            DropdownMenuItem(
-                              value: 'HALF_YEARLY',
-                              child: Text(
-                                '6 Months',
-                              ),
-                            ),
-                            DropdownMenuItem(
-                              value: 'YEARLY',
-                              child: Text(
-                                'Yearly',
-                              ),
-                            ),
-                          ],
-                          onChanged: _submitting
+                          items: _hotelPro
+                              ? const [DropdownMenuItem(value: 'YEARLY', child: Text('Yearly'))]
+                              : const [
+                                  DropdownMenuItem(value: 'MONTHLY', child: Text('Monthly')),
+                                  DropdownMenuItem(value: 'HALF_YEARLY', child: Text('6 Months')),
+                                  DropdownMenuItem(value: 'YEARLY', child: Text('Yearly')),
+                                ],
+                          onChanged: _submitting || _hotelPro
                               ? null
                               : (value) {
                             if (value == null) {

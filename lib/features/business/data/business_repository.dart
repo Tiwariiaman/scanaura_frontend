@@ -103,6 +103,23 @@ class BusinessRepository {
     }
   }
 
+  Future<BusinessResponse> updateOrderingMode(String orderingMode) async {
+    try {
+      final response = await apiClient.patch<Map<String, dynamic>>(
+        '${ApiConstants.businessBase}/ordering-mode',
+        data: {'orderingMode': orderingMode},
+      );
+      final body = response.data;
+      final data = body?['data'];
+      if (data is! Map<String, dynamic>) {
+        throw Exception(body?['message']?.toString() ?? 'Unable to update ordering mode.');
+      }
+      return BusinessResponse.fromJson(data);
+    } on DioException catch (e) {
+      throw _handleError(e);
+    }
+  }
+
   Future<void> deleteBusiness() async {
     try {
       await apiClient.delete<Map<String, dynamic>>(

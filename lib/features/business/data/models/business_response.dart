@@ -44,6 +44,8 @@ class BusinessResponse {
     this.galleryEnabled = false,
 
     this.publicSlug,
+    this.orderingMode = 'WHATSAPP',
+    this.fullOrderingAvailable = false,
     this.dineInEnabled = true,
     this.takeawayEnabled = true,
     this.deliveryEnabled = true,
@@ -102,6 +104,8 @@ class BusinessResponse {
   final bool galleryEnabled;
 
   final String? publicSlug;
+  final String orderingMode;
+  final bool fullOrderingAvailable;
   final bool dineInEnabled;
   final bool takeawayEnabled;
   final bool deliveryEnabled;
@@ -215,6 +219,8 @@ class BusinessResponse {
       json['galleryEnabled'] as bool? ?? false,
 
       publicSlug: json['publicSlug'] as String?,
+      orderingMode: (json['orderingMode'] as String? ?? 'WHATSAPP').toUpperCase(),
+      fullOrderingAvailable: json['fullOrderingAvailable'] == true,
       dineInEnabled: json['dineInEnabled'] as bool? ?? true,
       takeawayEnabled: json['takeawayEnabled'] as bool? ?? true,
       deliveryEnabled: json['deliveryEnabled'] as bool? ?? true,
